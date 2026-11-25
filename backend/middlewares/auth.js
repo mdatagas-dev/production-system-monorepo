@@ -1,0 +1,44 @@
+const { userRole } = require("../lib/user-role");
+const redis = require("../src/config/redis");
+
+const SESSION_TTL = Number(process.env.SESSION_TTL) || 8 * 60 * 60;
+
+const parseCookie = (header, name) => {
+  if (!header) return null;
+  const match = header
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
+};
+
+const auth = async (req, res, next) => {
+  try {
+    const sessionId = parseCookie(req.headers.cookie || "", "session_id");
+
+    if (!sessionId) {
+      return res.status(401).json({ message: "Unauthorized - No session" });
+    }
+
+    const data = await redis.get(`session:${sessionId}`);
+
+    if (!data) {
+      return res.status(401).json({ message: "Unauthorized - Session invalid" });
+    }
+
+    req.user = JSON.parse(data);
+    req.user.roleuser = userRole(req.user);
+    next();
+  } catch (error) {
+    console.error("Session verification error:", error.message);
+    return res.status(401).json({ message: "Unauthorized - Session invalid" });
+  }
+};
+
+// TV dashboard only needs read-only production data; every other route stays
+// behind the normal session check.
+const authExceptPublicGet = (path) => (req, res, next) =>
+  req.method === "GET" && req.path === path ? next() : auth(req, res, next);
+
+module.exports = auth;
+module.exports.authExceptPublicGet = authExceptPublicGet;

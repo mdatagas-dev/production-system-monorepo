@@ -1,0 +1,221 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model bomlist {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sn_carton      String?   @db.VarChar(255)
+  pcb_idu        String?   @db.VarChar(255)
+  pcb_odu        String?   @db.VarChar(255)
+  pcb_wm         String?   @db.VarChar(255)
+  frame_pcb      String?   @db.VarChar(255)
+  sn_motor       String?   @db.VarChar(255)
+  sn_accessories String?   @db.VarChar(255)
+  order_number   String?   @db.VarChar(255)
+  po_number      String?   @db.VarChar(255)
+  sn             String?   @db.VarChar(255)
+  timestamps     DateTime? @default(dbgenerated("date_trunc('second', timezone('Asia/Jakarta'::text, CURRENT_TIMESTAMP))")) @db.Timestamp(0)
+  model          String?   @db.VarChar(255)
+  updated_at     DateTime? @updatedAt @db.Timestamptz(6)
+  deleted_at     DateTime? @db.Timestamptz(6)
+
+  @@index([model, order_number], map: "idx_bomlist_model_order_number")
+  @@index([model, order_number, po_number], map: "idx_bomlist_model_order_po")
+}
+
+model recordscan {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_regist      String?   @db.VarChar(255)
+  sn_carton      String?   @db.VarChar(255)
+  pcb_idu        String?   @db.VarChar(255)
+  pcb_odu        String?   @db.VarChar(255)
+  pcb_wm         String?   @db.VarChar(255)
+  frame_pcb      String?   @db.VarChar(255)
+  sn_motor       String?   @db.VarChar(255)
+  sn_accessories String?   @db.VarChar(255)
+  sn             String?   @db.VarChar(255)
+  timestamps     DateTime? @default(dbgenerated("date_trunc('second', timezone('Asia/Jakarta'::text, CURRENT_TIMESTAMP))")) @db.Timestamp(0)
+  updated_at     DateTime? @updatedAt @db.Timestamptz(6)
+
+  @@index([id_regist(ops: raw("gin_trgm_ops"))], map: "idx_recordscan_id_regist_trgm", type: Gin)
+  @@index([pcb_idu], map: "idx_recordscan_pcb_idu")
+  @@index([sn], map: "idx_recordscan_sn")
+  @@index([sn_accessories], map: "idx_recordscan_sn_accessories")
+  @@index([pcb_odu], map: "idx_recordscan_pcb_odu")
+  @@index([pcb_wm], map: "idx_recordscan_pcb_wm")
+  @@index([frame_pcb], map: "idx_recordscan_frame_pcb")
+  @@index([sn_carton], map: "idx_recordscan_sn_carton")
+  @@index([sn_motor], map: "idx_recordscan_sn_motor")
+  @@index([timestamps], map: "idx_recordscan_timestamps")
+}
+
+model rework_data {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id_regist      String?   @db.VarChar(255)
+  sn_carton      String?   @db.VarChar(255)
+  pcb_idu        String?   @db.VarChar(255)
+  pcb_odu        String?   @db.VarChar(255)
+  pcb_wm         String?   @db.VarChar(255)
+  frame_pcb      String?   @db.VarChar(255)
+  sn_motor       String?   @db.VarChar(255)
+  sn_accessories String?   @db.VarChar(255)
+  sn             String?   @db.VarChar(255)
+  timestamps     DateTime? @default(dbgenerated("date_trunc('second'::text, timezone('Asia/Jakarta'::text, CURRENT_TIMESTAMP))")) @db.Timestamp(0)
+  updated_at     DateTime? @updatedAt @db.Timestamptz(6)
+
+  @@index([id_regist], map: "idx_rework_data_id_regist")
+  @@unique([id_regist, sn], map: "rework_data_id_regist_sn_key")
+}
+
+model registscan {
+  weight_checks  weight_check[]
+  is_rework      Boolean   @default(false)
+  timestamps     DateTime? @default(dbgenerated("date_trunc('second', timezone('Asia/Jakarta'::text, CURRENT_TIMESTAMP))")) @db.Timestamp(0)
+  model          String    @db.VarChar(255)
+  // Tipe unit (IDU/ODU). Dulu disimpan menempel di string model
+  // ("AN05CDG (IDU)") dan diambil dengan memotong 5 karakter terakhir.
+  unit_type      String?   @db.VarChar(10)
+  order_number   String    @db.VarChar(255)
+  subline        String    @db.VarChar(255)
+  userid         String    @db.VarChar(255)
+  shift          String?   @db.VarChar(255)
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sn             String?   @db.VarChar
+  sn_carton      String?   @db.VarChar
+  pcb_idu        String?   @db.VarChar
+  pcb_odu        String?   @db.VarChar
+  pcb_wm         String?   @db.VarChar
+  frame_pcb      String?   @db.VarChar
+  sn_motor       String?   @db.VarChar
+  sn_accessories String?   @db.VarChar
+  plan           Int?
+  po_number      String?   @db.VarChar(255)
+  updated_at     DateTime? @updatedAt @db.Timestamptz(6)
+  deleted_at     DateTime? @db.Timestamptz(6)
+
+  @@index([userid, timestamps(sort: Desc)], map: "idx_registscan_userid_timestamps")
+  @@index([timestamps], map: "idx_registscan_timestamps")
+  @@index([model, order_number, po_number], map: "idx_registscan_model_order_po")
+  @@index([subline], map: "idx_registscan_subline")
+}
+
+model line {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  line               String?   @db.VarChar(255)
+  display            Boolean   @default(true)
+  uph_uph_lineToline uph[]     @relation("uph_lineToline")
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime? @updatedAt @db.Timestamptz(6)
+  deleted_at         DateTime? @db.Timestamptz(6)
+
+  @@index([line], map: "idx_line_line")
+}
+
+model model {
+  use_scale            Boolean   @default(false)
+  weight_min_kg        Decimal?  @db.Decimal(8, 4)
+  weight_max_kg        Decimal?  @db.Decimal(8, 4)
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  brand                String?   @db.VarChar(255)
+  model                String?   @db.VarChar(255)
+  // Satu baris per (model, unit_type) supaya UPH bisa beda antara IDU & ODU.
+  unit_type            String?   @db.VarChar(10)
+  pk                   Decimal?  @db.Decimal
+  linkimage            String?   @db.VarChar(255)
+  product              String?   @db.VarChar
+  uph_uph_modelTomodel uph[]     @relation("uph_modelTomodel")
+  created_at           DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime? @updatedAt @db.Timestamptz(6)
+  deleted_at           DateTime? @db.Timestamptz(6)
+
+  @@index([model], map: "idx_model_model")
+}
+
+model uph {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  model                  String?   @db.Uuid
+  line                   String?   @db.Uuid
+  uph                    Int?
+  line_uph_lineToline    line?     @relation("uph_lineToline", fields: [line], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  model_uph_modelTomodel model?    @relation("uph_modelTomodel", fields: [model], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime? @updatedAt @db.Timestamptz(6)
+  deleted_at             DateTime? @db.Timestamptz(6)
+}
+
+model users {
+  username    String    @db.VarChar(255)
+  hash        String    @db.VarChar(255)
+  email       String?   @db.VarChar(255)
+  fullname    String?   @db.VarChar(255)
+  roleuser    String    @db.VarChar(255)
+  departement String    @db.VarChar(255)
+  section     String?   @db.VarChar(255)
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime? @updatedAt @db.Timestamptz(6)
+  deleted_at  DateTime? @db.Timestamptz(6)
+
+  @@index([username], map: "idx_users_username")
+}
+
+model weight_check {
+  id            String   @id @db.Uuid
+  id_regist     String   @db.Uuid
+  registration  registscan @relation(fields: [id_regist], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  operator_id   String   @db.VarChar(255)
+  model         String   @db.VarChar(255)
+  unit_type     String?  @db.VarChar(10)
+  station       String   @db.VarChar(255)
+  scale         String   @default("TBS-15CC") @db.VarChar(50)
+  spec_revision String   @db.VarChar(80)
+  min_kg        Decimal  @db.Decimal(8, 4)
+  max_kg        Decimal  @db.Decimal(8, 4)
+  measured_kg   Decimal  @db.Decimal(8, 4)
+  raw           String   @db.VarChar(64)
+  verdict       String   @db.VarChar(4)
+  created_at    DateTime @default(now()) @db.Timestamptz(3)
+  // Measurement fields stay immutable; scan linkage is populated once on consumption.
+  scan_id       String?  @unique @db.Uuid
+  sn            String?  @db.VarChar(255)
+
+  @@index([id_regist, created_at])
+}
+
+model pin {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pin        Int?
+  date       DateTime? @default(now()) @db.Date
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime? @updatedAt @db.Timestamptz(6)
+  deleted_at DateTime? @db.Timestamptz(6)
+
+  @@index([date], map: "idx_pin_date")
+}
+
+model repair {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  country      String?   @db.VarChar(255)
+  orgcode      String?   @db.VarChar(255)
+  batch        String?   @db.VarChar(255)
+  collectdate  DateTime? @db.Date
+  created_at   DateTime? @db.Timestamptz(6)
+  updated_at   DateTime? @db.Timestamptz(6)
+  po_number    String?   @db.VarChar(255)
+  model        String?   @db.VarChar(255)
+  barcode      String?   @db.VarChar(255)
+  defectcode   String?   @db.VarChar(255)
+  itemcode     String?   @db.VarChar(255)
+  boardcode    String?   @db.VarChar(255)
+  defectreason String?   @db.VarChar(255)
+  changeflag   String?   @db.VarChar(255)
+
+  @@index([batch], map: "idx_repair_batch")
+  @@index([model], map: "repair_model")
+  @@index([po_number], map: "repair_po_number")
+}

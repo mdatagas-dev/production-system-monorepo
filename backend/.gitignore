@@ -1,0 +1,8 @@
+node_modules
+# Keep environment variables out of version control
+.env
+
+# File upload (foto model) — hasil POST /model/upload
+/uploads
+
+/src/generated/prisma
