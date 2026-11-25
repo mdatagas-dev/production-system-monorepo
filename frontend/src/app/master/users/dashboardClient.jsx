@@ -26,8 +26,8 @@ export default function dashboardUserClient() {
   const [user, setUser] = useState(cachedUser);
   const [error, setError] = useState(null);
   const searchParams = useSearchParams();
-  const page = searchParams.get("page") || 1;
-  const limit = searchParams.get("limit") || 10;
+  const page = Number(searchParams.get("page")) || 1;
+  const limit = Number(searchParams.get("limit")) || 10;
   const keyword = searchParams.get("keyword") || "";
   const alertParam = searchParams.get("alert");
   const [alert, setAlert] = useState(alertParam);
@@ -178,6 +178,7 @@ export default function dashboardUserClient() {
         await fetchData(true);
         return;
       }
+      cachedUser = null;
       setAlert("User berhasil di hapus");
       await fetchData(true);
     } catch (err) {
@@ -206,6 +207,12 @@ export default function dashboardUserClient() {
         return;
       }
 
+      const lastPage = Math.max(1, Number(result.totalPages) || 1);
+      if (page > lastPage) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set("page", String(lastPage));
+        router.replace(`/master/users?${params.toString()}`);
+      }
       setError(null);
       if (page === 1 && !keyword) cachedUser = result;
       setUser(result);

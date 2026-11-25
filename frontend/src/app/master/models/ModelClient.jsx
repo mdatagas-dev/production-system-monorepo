@@ -58,9 +58,9 @@ export default function ModelClient() {
   const router = useRouter();
   const { t, lang } = useLanguage();
   const searchParams = useSearchParams();
-  const page = searchParams.get("page") || 1;
+  const page = Number(searchParams.get("page")) || 1;
   const keyword = searchParams.get("keyword") || "";
-  const limit = searchParams.get("limit") || 10;
+  const limit = Number(searchParams.get("limit")) || 10;
   const alertParam = searchParams.get("alert");
   const [alert, setAlert] = useState(alertParam);
   const [dataResult, setDataResult] = useState(cachedModel?.data || []);
@@ -96,6 +96,12 @@ export default function ModelClient() {
         return;
       }
 
+      const lastPage = Math.max(1, Number(response.totalPages) || 1);
+      if (page > lastPage) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set("page", String(lastPage));
+        router.replace(`/master/models?${params.toString()}`);
+      }
       setError(null);
       if (page === 1 && !keyword) cachedModel = response;
       setDataResult(response.data);
@@ -173,6 +179,7 @@ export default function ModelClient() {
         return;
       }
 
+      cachedModel = null;
       setAlert("Model berhasil di hapus");
       await fetchData(true);
     } catch (err) {

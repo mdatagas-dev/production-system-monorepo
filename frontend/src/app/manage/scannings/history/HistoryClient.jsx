@@ -21,8 +21,6 @@ import { formatJakartaDateTime } from "@/lib/dateTime";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { useLanguage } from "@/hooks/useLanguage";
 
-let cachedHistory = null;
-
 export default function HistoryScanClient() {
   const { lang, t } = useLanguage();
   // Id registrasi datang dari URL (/manage/scannings/history/{registId}),
@@ -32,15 +30,16 @@ export default function HistoryScanClient() {
   const [selectedEndpoint, setSelectedEndpoint] = useState("");
   const searchParams = useSearchParams();
   const router = useRouter();
-  const page = searchParams.get("page") || 1;
+  const page = Number(searchParams.get("page")) || 1;
   const alertParam = searchParams.get("alert");
   const [alert, setAlert] = useState(alertParam || "");
-  const limit = searchParams.get("limit") || 10;
+  const limit = Number(searchParams.get("limit")) || 10;
   const keyword = searchParams.get("keyword") || "";
-  const [dataResult, setDataResult] = useState(cachedHistory || {});
+  const [dataResult, setDataResult] = useState({});
   const [error, setError] = useState(null);
-  const [isLoading, setIsLoading] = useState(!cachedHistory);
+  const [isLoading, setIsLoading] = useState(true);
 
+  const requestId = useRef(0);
   const editDialogRef = useRef(null);
   const pinRef = useRef(null);
   const [editTarget, setEditTarget] = useState(null);
@@ -49,6 +48,7 @@ export default function HistoryScanClient() {
 
   //fetching
   const fetchData = async (silent = false) => {
+    const currentRequest = ++requestId.current;
     const endPoint = `${apiBaseUrl}/rdps/history?keyword=${encodeURIComponent(
       keyword,
     )}&page=${page}&limit=${limit}`;
@@ -67,6 +67,7 @@ export default function HistoryScanClient() {
           idRegist: registId,
         },
       });
+      if (currentRequest !== requestId.current) return;
       // Sebelumnya kegagalan hanya masuk console, sehingga spinner berputar
       // selamanya karena dataResult tetap array kosong.
       if (fetch?.error || !Array.isArray(fetch?.data)) {
@@ -75,19 +76,40 @@ export default function HistoryScanClient() {
       }
 
       setError(null);
-      if (page === 1 && !keyword) cachedHistory = fetch;
       setDataResult(fetch);
+      const lastPage = Math.max(1, Number(fetch.totalPages) || 1);
+      if (page > lastPage) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set("page", String(lastPage));
+        router.replace(`/manage/scannings/history/${registId}?${params.toString()}`);
+      }
     } catch (err) {
+      if (currentRequest !== requestId.current) return;
       console.error(err);
       setError("Gagal memuat history scan");
     } finally {
-      setIsLoading(false);
+      if (currentRequest === requestId.current) setIsLoading(false);
     }
   };
 
   useEffect(() => {
+    setDataResult({});
     fetchData();
-  }, [page, limit, keyword]);
+    return () => { requestId.current += 1; };
+  }, [page, limit, keyword, registId]);
+
+  const handleDeleted = async (endpoint) => {
+    const deletedId = endpoint.split("/").pop();
+    requestId.current += 1;
+    setDataResult((previous) => ({
+      ...previous,
+      data: (previous.data || []).filter((row) => row.id !== deletedId),
+      total: Math.max(0, (Number(previous.total) || 0) - 1),
+    }));
+    setSelectedEndpoint("");
+    setAlert(lang === "en" ? "Data successfully deleted" : "data berhasil di hapus");
+    await fetchData(true);
+  };
 
   useEffect(() => {
     if (alertParam) setAlert(alertParam);
@@ -283,6 +305,7 @@ export default function HistoryScanClient() {
       <ModalConfirm
         urlBack={`/manage/scannings/history/${registId}`}
         endpoint={selectedEndpoint}
+        onDeleted={handleDeleted}
       />
 
       <dialog

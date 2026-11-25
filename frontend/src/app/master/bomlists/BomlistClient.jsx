@@ -12,7 +12,7 @@ import apiBaseUrl from "@/lib/urlEndPoint";
 import { formatJakartaDateTime } from "@/lib/dateTime";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { useLanguage } from "@/hooks/useLanguage";
 
@@ -29,16 +29,18 @@ export default function BomlistClient() {
   const alertParam = searchParams.get("alert");
   const [alert, setAlert] = useState(alertParam);
   const [selectedEndpoint, setSelectedEndpoint] = useState("");
-  const page = searchParams.get("page") || 1;
-  const limit = searchParams.get("limit") || 10;
+  const page = Number(searchParams.get("page")) || 1;
+  const limit = Number(searchParams.get("limit")) || 10;
   const keyword = searchParams.get("keyword") || "";
   const [isLoading, setIsLoading] = useState(!cachedBomlist);
+  const requestId = useRef(0);
 
   useEffect(() => {
     if (alertParam) setAlert(alertParam);
   }, [alertParam]);
 
   const fetchData = async (limit, page, keyword) => {
+    const currentRequest = ++requestId.current;
     try {
       if (!cachedBomlist || keyword || page !== 1) setIsLoading(true);
       const endPoint = `${apiBaseUrl}/bomlist?keyword=${encodeURIComponent(
@@ -46,6 +48,7 @@ export default function BomlistClient() {
       )}&page=${page}&limit=${limit}`;
 
       const result = await fetchWithAuth(endPoint);
+      if (currentRequest !== requestId.current) return;
 
       if (result?.error || !Array.isArray(result?.data)) {
         setError(result?.error || "Gagal memuat data bomlist");
@@ -61,13 +64,34 @@ export default function BomlistClient() {
       setTotalItems(Number(result.total) || 0);
       setTotalPages(Number(result.totalPages) || 1);
     } catch (err) {
+      if (currentRequest !== requestId.current) return;
       console.error("catch error:", err);
       setError("Gagal memuat data bomlist");
       setDataResult([]);
       setTotalItems(0);
       setTotalPages(1);
     } finally {
-      setIsLoading(false);
+      if (currentRequest === requestId.current) setIsLoading(false);
+    }
+  };
+
+  const handleDeleted = async (endpoint) => {
+    const deletedId = endpoint.split("/").pop();
+    requestId.current += 1;
+    cachedBomlist = null;
+    const remaining = Math.max(0, totalItems - 1);
+    const lastPage = Math.max(1, Math.ceil(remaining / limit));
+    setDataResult((rows) => rows.filter((row) => row.id !== deletedId));
+    setTotalItems(remaining);
+    setTotalPages(lastPage);
+    setAlert("data berhasil di hapus");
+    setSelectedEndpoint("");
+    if (page > lastPage) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("page", String(lastPage));
+      router.replace(`/master/bomlists?${params.toString()}`);
+    } else {
+      await fetchData(limit, page, keyword);
     }
   };
 
@@ -180,6 +204,7 @@ export default function BomlistClient() {
 
       <ModalConfirm
         endpoint={selectedEndpoint}
+        onDeleted={handleDeleted}
         urlBack={`/master/bomlists`}
       />
     </PageContainer>

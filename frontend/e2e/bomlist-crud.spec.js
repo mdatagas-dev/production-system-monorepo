@@ -127,6 +127,9 @@ test.describe("BOM List Management CRUD Flow", () => {
   });
 
   test("deletes a BOM list record from the table with PIN authorization", async ({ page }) => {
+    let deleted = false;
+    await page.route("**/api/bomlist?*", route => route.fulfill({ json: deleted
+      ? { data: [], total: 0, totalPages: 0 } : mockBomList }));
     await page.route("**/api/pin/compare", async (route) => {
       await route.fulfill({
         status: 200,
@@ -136,6 +139,7 @@ test.describe("BOM List Management CRUD Flow", () => {
     });
 
     await page.route("**/api/bomlist/delete/bom-1", async (route) => {
+      deleted = true;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -159,10 +163,44 @@ test.describe("BOM List Management CRUD Flow", () => {
     await pinInput.fill("12345");
     await page.getByRole("button", { name: /Submit/i }).click();
 
-    await expect(page).toHaveURL(/\/bomlists\?alert=/);
+    await expect(page).toHaveURL(/\/master\/bomlists$/);
+    await expect(row).toHaveCount(0);
     const toast = page.locator('[role="alert"][title="Sukses"]');
     await expect(toast).toBeVisible();
     await expect(toast).toContainText("data berhasil di hapus");
+  });
+
+  test("moves to the previous page after deleting its last row and keeps filters", async ({ page }) => {
+    let deleted = false;
+    await page.route("**/api/bomlist?*", route => route.fulfill({ json: {
+      data: deleted ? [{ ...mockBomList.data[0], id: "bom-2", po_number: "PO-2002" }] : mockBomList.data,
+      total: deleted ? 10 : 11, totalPages: deleted ? 1 : 2,
+    } }));
+    await page.route("**/api/pin/compare", route => route.fulfill({ json: { message: "PIN valid" } }));
+    await page.route("**/api/bomlist/delete/bom-1", route => {
+      deleted = true;
+      return route.fulfill({ json: { message: "BOM deleted" } });
+    });
+    await page.goto("/studio/master/bomlists?keyword=TAC&page=2&limit=10");
+    await page.locator("tr", { hasText: "PO-1001" }).getByRole("button", { name: "Hapus" }).click();
+    await page.locator("#my_modal_5").getByRole("button", { name: "Hapus" }).click();
+    await page.locator('dialog input[name="pin"]').fill("12345");
+    await page.getByRole("button", { name: /Submit/i }).click();
+    await expect(page).toHaveURL(/keyword=TAC&page=1&limit=10/);
+    await expect(page.getByText("PO-1001")).toHaveCount(0);
+    await expect(page.getByText("PO-2002")).toBeVisible();
+  });
+
+  test("keeps the row when the delete API rejects the request", async ({ page }) => {
+    await page.route("**/api/pin/compare", route => route.fulfill({ json: { message: "PIN valid" } }));
+    await page.route("**/api/bomlist/delete/bom-1", route => route.fulfill({ status: 500, json: { error: "Gagal menghapus BOM" } }));
+    await page.goto("/studio/master/bomlists");
+    await page.locator("tr", { hasText: "PO-1001" }).getByRole("button", { name: "Hapus" }).click();
+    await page.locator("#my_modal_5").getByRole("button", { name: "Hapus" }).click();
+    await page.locator('dialog input[name="pin"]').fill("12345");
+    await page.getByRole("button", { name: /Submit/i }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Gagal menghapus BOM" })).toBeVisible();
+    await expect(page.getByText("PO-1001")).toBeVisible();
   });
 
   test("shows an error toast and does not delete when the PIN is wrong or expired", async ({ page }) => {

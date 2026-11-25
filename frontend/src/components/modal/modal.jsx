@@ -9,7 +9,7 @@ import AlertError from "@/components/alert/error";
 import { Trash2, X } from "lucide-react";
 import { useLanguage } from "@/hooks/useLanguage";
 
-export default function ModalConfirm({ endpoint, urlBack }) {
+export default function ModalConfirm({ endpoint, urlBack, onDeleted }) {
   const pinRef = useRef(null);
   const router = useRouter();
   const [currentEndpoint, setCurrentEndpoint] = useState(endpoint);
@@ -43,7 +43,11 @@ export default function ModalConfirm({ endpoint, urlBack }) {
         setAlertError(result.error);
         return;
       }
-      router.push(`${urlBack}?alert=data berhasil di hapus`);
+      if (onDeleted) {
+        await onDeleted(currentEndpoint);
+      } else {
+        router.push(`${urlBack}?alert=data berhasil di hapus`);
+      }
     } catch (err) {
       setAlertError("Gagal menghapus data");
     }

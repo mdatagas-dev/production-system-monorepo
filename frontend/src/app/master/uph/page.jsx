@@ -30,8 +30,8 @@ export default function PageUph() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const keyword = searchParams.get("keyword") || "";
-  const page = searchParams.get("page") || 1;
-  const limit = searchParams.get("limit") || 10;
+  const page = Number(searchParams.get("page")) || 1;
+  const limit = Number(searchParams.get("limit")) || 10;
 
   useEffect(() => {
     if (!alert && !alertError) return;
@@ -57,6 +57,12 @@ export default function PageUph() {
         return;
       }
 
+      const lastPage = Math.max(1, Number(result.totalPages) || 1);
+      if (page > lastPage) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set("page", String(lastPage));
+        router.replace(`/master/uph?${params.toString()}`);
+      }
       setError(null);
       setDataResult(result);
     } catch (err) {
