@@ -9,13 +9,13 @@ export function middleware(request) {
     return NextResponse.redirect(url);
   }
 
-  if (url.pathname === "/display") {
-    url.pathname = "/studio/display";
+  if (url.pathname === "/display" || url.pathname.startsWith("/display/")) {
+    url.pathname = "/studio" + url.pathname;
     return NextResponse.rewrite(url);
   }
 
-  if (url.pathname === "/studio/display") {
-    url.pathname = "/display";
+  if (url.pathname === "/studio/display" || url.pathname.startsWith("/studio/display/")) {
+    url.pathname = url.pathname.slice("/studio".length);
     return NextResponse.redirect(url);
   }
 

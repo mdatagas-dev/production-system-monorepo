@@ -43,7 +43,7 @@ Use application-relative paths with Next.js Link/router APIs; Next.js adds the b
 
 ## Public Production Display
 
-The production monitor is public at `/display`, including `/display?line=...`, and does not require login. The former `/studio/display` URL redirects there while preserving query parameters. External proxies must forward `/display` to this frontend along with `/auth/login` and `/studio/*`.
+The production monitor is public at `/display`, with line details at `/display/{id}`, and does not require login. The former `/studio/display` URL redirects there while preserving query parameters. External proxies must forward `/display` and `/display/*` to this frontend along with `/auth/login` and `/studio/*`.
 
 ## Scan Exports
 

@@ -15,7 +15,7 @@ export default function ClientLayout({ children }) {
   const pathName = usePathname();
 
   const isLoginPage = pathName === "/auth/login";
-  const isDisplayPage = pathName === "/display";
+  const isDisplayPage = pathName === "/display" || pathName.startsWith("/display/");
   const isRestrictedScanPage = userRole(user) === "qc" && pathName.startsWith("/manage/scannings/");
 
   useEffect(() => {

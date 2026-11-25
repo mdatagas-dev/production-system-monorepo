@@ -2,7 +2,7 @@
 
 import apiBaseUrl from "@/lib/urlEndPoint";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import BrandLogo from "@/components/common/BrandLogo";
 import {
@@ -239,7 +239,7 @@ function LinePicker({ error, lines }) {
               return (
                 <a
                   key={item.line}
-                  href={"/display?line=" + encodeURIComponent(item.line)}
+                  href={"/display/" + encodeURIComponent(item.id)}
                   className="group bg-surface border border-outline-variant rounded-2xl p-5 hover:border-primary hover:shadow-md transition-all flex flex-col justify-between min-h-40"
                 >
                   <div>
@@ -297,6 +297,7 @@ function LinePicker({ error, lines }) {
 }
 
 export default function DisplayPage() {
+  const { id } = useParams();
   const searchParams = useSearchParams();
   const requestedLine = searchParams.get("line") || "";
   const [response, setResponse] = useState(null);
@@ -306,7 +307,8 @@ export default function DisplayPage() {
   const [dateFilter, setDateFilter] = useState("");
   const [now, setNow] = useState(() => new Date());
   const currentRowRef = useRef(null);
-  const line = requestedLine;
+  const [selectedLine, setSelectedLine] = useState("");
+  const line = id ? selectedLine : requestedLine;
 
   useEffect(() => {
     const clock = setInterval(() => setNow(new Date()), 1_000);
@@ -317,9 +319,21 @@ export default function DisplayPage() {
     let cancelled = false;
     const load = async () => {
       try {
+        let resolvedLine = requestedLine;
+        if (id) {
+          const master = await fetch(apiBaseUrl + "/line", { cache: "no-store" }).then((res) => res.json());
+          if (cancelled) return;
+          const selected = master?.data?.find((item) => String(item.id) === id && item.display !== false);
+          if (!selected?.line) {
+            setError("Line tidak ditemukan atau tidak ditampilkan");
+            return;
+          }
+          resolvedLine = selected.line;
+          setSelectedLine(resolvedLine);
+        }
         const result = await fetch(
-          line
-            ? apiBaseUrl + "/rdps/dashboard?keyword=" + encodeURIComponent(line)
+          resolvedLine
+            ? apiBaseUrl + "/rdps/dashboard?keyword=" + encodeURIComponent(resolvedLine)
             : apiBaseUrl + "/line",
           { cache: "no-store" }
         ).then((res) => res.json());
@@ -329,19 +343,20 @@ export default function DisplayPage() {
           setError(result?.error || "Gagal memuat data dashboard");
           return;
         }
-        if (line) {
+        if (resolvedLine) {
           setResponse(result);
         } else {
           const summaries = await Promise.all(
             result.data
               .filter(({ line: name, display }) => name && display !== false)
-              .map(async ({ line: subline }) => {
+              .map(async ({ id, line: subline }) => {
                 const dashboard = await fetch(
                   apiBaseUrl + "/rdps/dashboard?keyword=" + encodeURIComponent(subline),
                   { cache: "no-store" }
                 ).then((res) => res.json());
                 const data = dashboard?.data || [];
                 return {
+                  id,
                   line: subline,
                   total: data.reduce(
                     (sum, model) => sum + (Number(model.total) || 0),
@@ -369,7 +384,7 @@ export default function DisplayPage() {
       cancelled = true;
       clearInterval(poll);
     };
-  }, [line]);
+  }, [id, requestedLine]);
 
   const state = useMemo(
     () => buildState(response, line, now, lastUpdated),
