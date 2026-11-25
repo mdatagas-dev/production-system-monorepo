@@ -97,7 +97,7 @@ Saat input pencarian aktif: `ArrowDown`/`ArrowUp` memindah sorotan,
 dan mengembalikan fokus ke trigger. Mengetik huruf saat trigger tertutup
 langsung membuka popup dengan huruf tersebut sudah terisi di kolom pencarian.
 
-Gunakan hanya untuk **Model dan Line** (input form maupun filter DataTable,
+Gunakan untuk **Model, Line, dan pilihan BOM pada form scanning** (input form maupun filter DataTable,
 tandai kolom dengan `searchable: true`) — opsi lain seperti product, unit
 type, role, OKE/NO, baud rate, dan items-per-page tidak perlu pencarian.
 Logika filter ada di `src/lib/selectSearch.mjs` (diuji
@@ -157,3 +157,14 @@ tetap satu sel grid dan baris form tetap 3 input.
   nilai read-only, bukan kontrol form, jadi memakai `<p>` bukan `<label>`.
   Detail Model bukan halaman lagi — tampil sebagai modal di
   `ModelClient` dan juga memakai `<p>` read-only.
+
+## Scanning BOM selection
+
+The scanning create/edit form selects an active BOM after the model/unit is chosen.
+Options show `Batch … · PO …` and support searching either value. Batch and PO
+Number are read-only fields derived from that selection and keep the existing API
+payload names. Changing the base model clears the selection; switching unit types
+within the same model preserves it because BOMs are shared across units. Existing
+registrations match the exact model/batch/PO tuple. If that BOM is no longer active,
+the user must select an active BOM before saving. Missing and failed BOM loads
+show guidance instead of accepting a manually typed batch/PO.

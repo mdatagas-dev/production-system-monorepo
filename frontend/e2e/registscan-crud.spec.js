@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/users?*", route => route.fulfill({ json: { data: [] } }));
+});
+
 test.describe("Registscan CRUD and Navigation Flow", () => {
   const mockCategories = {
     data: {
@@ -122,7 +126,7 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
   test("reads registscan list and navigates to scanprod and history via action buttons", async ({ page }) => {
     await page.goto("/studio/manage/scannings");
 
-    await expect(page.locator("h1")).toHaveText("Scanning");
+    await expect(page.locator("h1")).toHaveText("Pemindaian");
     await expect(page.locator("table").getByText("TAC-09CSD")).toBeVisible();
     await expect(page.getByText("BATCH-001")).toBeVisible();
 
@@ -142,7 +146,9 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
   });
 
   test("creates a new registration scan record", async ({ page }) => {
+    let submitted;
     await page.route("**/api/registscan/post", async (route) => {
+      submitted = route.request().postDataJSON();
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -151,10 +157,10 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
     });
 
     await page.goto("/studio/manage/scannings");
-    await page.getByRole("link", { name: "Create" }).click();
+    await page.getByRole("link", { name: "Tambah" }).click();
 
     await expect(page).toHaveURL(/\/manage\/scannings\/create/);
-    await expect(page.locator("h1")).toHaveText("Tambah Scanning");
+    await expect(page.locator("h1")).toHaveText("Tambah Pemindaian");
 
     // Model dipilih dari baris master (nama + badge unit type) — tidak ada
     // lagi input "Unit type" terpisah.
@@ -162,17 +168,72 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
     await modelSelect.click();
     await page.getByRole("option", { name: "TAC-09CSD IDU" }).click();
     await page.fill('input[name="subline"]', "LINE 1");
-    await page.fill('input[name="order_number"]', "BATCH-001");
-    await page.fill('input[name="po_number"]', "PO-001");
+    await page.getByRole("combobox", { name: "BOM", exact: true }).click();
+    await page.getByRole("option", { name: "Batch BATCH-001 · PO PO-001", exact: true }).click();
+    await expect(page.locator('input[name="order_number"]')).toHaveValue("BATCH-001");
+    await expect(page.locator('input[name="po_number"]')).toHaveValue("PO-001");
+    await expect(page.locator('input[name="po_number"]')).toHaveAttribute("readonly", "");
     await page.fill('input[name="plan"]', "50");
     await page.fill('input[name="shift"]', "1");
 
-    await page.click('button[type="submit"]:has-text("Save")');
+    await page.click('button[type="submit"]:has-text("Simpan")');
 
     await expect(page).toHaveURL(/\/scannings\?alert=/);
+    expect(submitted).toMatchObject({ model: "TAC-09CSD", order_number: "BATCH-001", po_number: "PO-001" });
     const toast = page.locator('[role="alert"][title="Sukses"]');
     await expect(toast).toBeVisible();
     await expect(toast).toContainText("Data Successfuly saved");
+  });
+
+  test("distinguishes PO numbers, searches, and clears BOM when model changes", async ({ page }) => {
+    await page.route("**/api/model?*", route => route.fulfill({ json: { data: [
+      ...mockModels.data,
+      { id: "m2", model: "OTHER", unit_type: "IDU" },
+    ] } }));
+    await page.route("**/api/bomlist?*", route => route.fulfill({ json: { data: [
+      ...mockBomlist.data,
+      { ...mockBomlist.data[0], id: "b2", po_number: "PO-002" },
+      { ...mockBomlist.data[0], id: "b3" },
+    ] } }));
+    await page.goto("/studio/manage/scannings/create");
+    const bom = page.getByRole("combobox", { name: "BOM", exact: true });
+    await expect(bom).toBeDisabled();
+    await page.getByRole("combobox", { name: "Model", exact: true }).click();
+    await page.getByRole("option", { name: "TAC-09CSD IDU" }).click();
+    await bom.click();
+    await expect(page.getByRole("option")).toHaveCount(2);
+    await bom.fill("PO-002");
+    await bom.press("Enter");
+    await expect(page.locator('input[name="order_number"]')).toHaveValue("BATCH-001");
+    await expect(page.locator('input[name="po_number"]')).toHaveValue("PO-002");
+    await page.getByRole("combobox", { name: "Model", exact: true }).click();
+    await page.getByRole("option", { name: "OTHER IDU" }).click();
+    await expect(bom).toBeDisabled();
+    await expect(page.locator('input[name="order_number"]')).toHaveValue("");
+    await expect(page.locator('input[name="po_number"]')).toHaveValue("");
+    await expect(page.getByText(/Belum ada BOM/)).toBeVisible();
+  });
+
+  test("loads BOMs beyond the first page on a mobile viewport", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/bomlist?*", route => {
+      const pageNumber = new URL(route.request().url()).searchParams.get("page");
+      return route.fulfill({ json: { totalPages: 2, data: pageNumber === "2"
+        ? mockBomlist.data : [{ ...mockBomlist.data[0], id: "other", model: "OTHER" }] } });
+    });
+    await page.goto("/studio/manage/scannings/create");
+    await page.getByRole("combobox", { name: "Model", exact: true }).click();
+    await page.getByRole("option", { name: "TAC-09CSD IDU" }).click();
+    await page.getByRole("combobox", { name: "BOM", exact: true }).click();
+    await page.getByRole("option", { name: "Batch BATCH-001 · PO PO-001" }).click();
+    await expect(page.locator('input[name="po_number"]')).toHaveValue("PO-001");
+  });
+
+  test("shows a load error instead of allowing a free-text batch", async ({ page }) => {
+    await page.route("**/api/bomlist?*", route => route.fulfill({ status: 500, json: { error: "Unavailable" } }));
+    await page.goto("/studio/manage/scannings/create");
+    await expect(page.getByText("Gagal memuat BOM. Muat ulang halaman.")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "BOM", exact: true })).toBeDisabled();
   });
 
   test("edits an existing registration record", async ({ page }) => {
@@ -186,7 +247,7 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
 
     await page.goto("/studio/manage/scannings/edit/reg-1");
 
-    await expect(page.locator("h1")).toHaveText("Edit Scanning");
+    await expect(page.locator("h1")).toHaveText("Ubah Pemindaian");
     // Baris master TAC-09CSD IDU terpilih otomatis dari data tersimpan.
     await expect(page.getByRole("combobox", { name: "Model" })).toContainText(
       "TAC-09CSD",
@@ -194,8 +255,9 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
     await expect(page.locator('input[name="model"]')).toHaveValue("TAC-09CSD");
     await expect(page.locator('input[name="unit_type"]')).toHaveValue("IDU");
 
+    await expect(page.getByRole("combobox", { name: "BOM", exact: true })).toContainText("Batch BATCH-001 · PO PO-001");
     await page.fill('input[name="plan"]', "120");
-    await page.click('button[type="submit"]:has-text("Save")');
+    await page.click('button[type="submit"]:has-text("Simpan")');
 
     await expect(page).toHaveURL(/\/scannings\?alert=/);
     const toast = page.locator('[role="alert"][title="Sukses"]');
@@ -206,7 +268,7 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
   test("views read-only detail page with only the back action", async ({ page }) => {
     await page.goto("/studio/manage/scannings/reg-1");
 
-    await expect(page.locator("h1")).toHaveText("Detail Scanning");
+    await expect(page.locator("h1")).toHaveText("Detail Pemindaian");
     await expect(page.getByText("BATCH-001")).toBeVisible();
     await expect(page.getByText("PO-001")).toBeVisible();
 

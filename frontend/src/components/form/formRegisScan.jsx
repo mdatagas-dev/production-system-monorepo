@@ -9,6 +9,8 @@ import fetchWithAuth from "@/lib/fetchWithAuth";
 import { badgeClass } from "@/lib/categories";
 import { useLanguage } from "@/hooks/useLanguage";
 
+const bomKey = (row) => JSON.stringify([row.model, row.order_number, row.po_number]);
+
 // unit_type ODU/CASSETTE/PORTABLE semuanya memakai field "PCB ODU / PORTABLE".
 // Aturan yang sama dengan formBomlist.
 const ODU_LIKE_UNITS = new Set(["ODU", "CASSETTE", "PORTABLE"]);
@@ -50,14 +52,17 @@ export default function FormRegist({
   const [lines, setLines] = useState([]);
   const [bomlist, setBomlist] = useState([]);
   const [showLineList, setShowLineList] = useState(false);
-  const [showBatchList, setShowBatchList] = useState(false);
+  const [bomLoading, setBomLoading] = useState(true);
+  const [bomError, setBomError] = useState(false);
   const [modelError, setModelError] = useState(null);
   // Setiap opsi adalah satu baris master model (id unik per
   // model+unit_type), bukan model dasar — supaya tipe unit ikut terpilih
   // begitu model dipilih, tanpa Select "Unit type" terpisah.
   const [selectedModelId, setSelectedModelId] = useState("");
   const [valLines, setValLines] = useState(initialData.subline || "");
-  const [valBatch, setValBatch] = useState(initialData.order_number || "");
+  const [selectedBomKey, setSelectedBomKey] = useState(
+    initialData.order_number ? bomKey(initialData) : "",
+  );
 
   const selectedRow = modals.find((item) => item.id === selectedModelId);
   const valModel = selectedRow?.model ?? "";
@@ -87,21 +92,29 @@ export default function FormRegist({
         console.log(resultLine.error);
       }
 
-      // Batch (order_number) ditawarkan dari bomlist, bukan diketik bebas:
-      // POST /registscan/post mencocokkan model + order_number ke bomlist,
-      // jadi nilai di luar daftar ini akan ditolak "Batch tidak ada di bomlist".
-      const resultBomlist = await fetchWithAuth(endPointBomlist);
-      if (resultBomlist.error) {
-        console.log(resultBomlist.error);
-      }
+      const allBoms = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const resultBomlist = await fetchWithAuth(`${endPointBomlist}&page=${page}`);
+        if (resultBomlist.error || !Array.isArray(resultBomlist.data)) {
+          throw new Error("BOM list could not be loaded");
+        }
+        allBoms.push(...resultBomlist.data);
+        totalPages = Number(resultBomlist.totalPages) || 1;
+        page += 1;
+      } while (page <= totalPages);
 
       setModals(result.data || []);
       setLines(resultLine.data || []);
-      setBomlist(Array.isArray(resultBomlist.data) ? resultBomlist.data : []);
+      setBomlist(allBoms);
       handleModel(result.data || []);
       // handleLine(resultLine.data || []);
     } catch (error) {
       console.log(error.message);
+      setBomError(true);
+    } finally {
+      setBomLoading(false);
     }
   };
 
@@ -111,17 +124,6 @@ export default function FormRegist({
 
     // cek apakah value ada di option
     const valid = lines.some((item) => item.line === newValue);
-    if (!valid) {
-      console.warn("Input tidak sesuai option!");
-    }
-  };
-
-  const handleChangeBatch = (e) => {
-    const newValue = e.target.value;
-    setValBatch(newValue);
-
-    // cek apakah value ada di option
-    const valid = bomlist.some((item) => item.order_number === newValue);
     if (!valid) {
       console.warn("Input tidak sesuai option!");
     }
@@ -140,27 +142,24 @@ export default function FormRegist({
       )
     : lines;
 
-  // Batch dari bomlist. Satu batch bisa punya beberapa baris BOM (IDU/ODU),
-  // jadi di-dedupe. Kalau model sudah dipilih, daftar dibatasi ke batch model
-  // itu — sama dengan pasangan model + order_number yang dicek backend.
-  const uniqueBatches = [
-    ...new Set(
-      bomlist
-        .filter(
-          (item) =>
-            !valModel ||
-            item.model?.trim().toUpperCase() === valModel.trim().toUpperCase(),
-        )
-        .map((item) => item.order_number)
-        .filter(Boolean),
-    ),
-  ];
-
-  const filteredBatches = valBatch
-    ? uniqueBatches.filter((batch) =>
-        batch.toLowerCase().includes(valBatch.toLowerCase()),
-      )
-    : uniqueBatches;
+  // The API matches this exact tuple; duplicate BOM rows share one option.
+  const bomOptions = [...new Map(
+    bomlist
+      .filter((item) => item.model === valModel && item.order_number && item.po_number)
+      .map((item) => [bomKey(item), item]),
+  ).values()];
+  const selectedBom = bomOptions.find((item) => bomKey(item) === selectedBomKey);
+  const bomHint = bomLoading
+    ? (lang === "en" ? "Loading BOMs..." : "Memuat BOM...")
+    : bomError
+      ? (lang === "en" ? "Could not load BOMs. Reload the page." : "Gagal memuat BOM. Muat ulang halaman.")
+      : !valModel
+        ? (lang === "en" ? "Select a model first." : "Pilih model terlebih dahulu.")
+        : bomOptions.length === 0
+          ? (lang === "en" ? "No BOM for this model. Add it in Master → Bomlists." : "Belum ada BOM untuk model ini. Tambahkan di Master → Bomlists.")
+          : isEditing && !selectedBom
+            ? (lang === "en" ? "Select an active BOM for this registration." : "Pilih BOM aktif untuk registrasi ini.")
+            : (lang === "en" ? "Batch and PO Number follow the selected BOM." : "Batch dan PO Number mengikuti BOM yang dipilih.");
 
   // Mode edit: begitu master model termuat, pilih baris master yang cocok
   // dengan model + unit_type tersimpan (barisnya unik per pasangan itu).
@@ -190,6 +189,11 @@ export default function FormRegist({
     if (!valModel) {
       e.preventDefault();
       setModelError(lang === "en" ? "Model must be selected" : "Model wajib dipilih");
+      return;
+    }
+    if (!selectedBom) {
+      e.preventDefault();
+      setModelError(lang === "en" ? "Select a BOM before saving" : "Pilih BOM sebelum menyimpan");
       return;
     }
     setModelError(null);
@@ -243,7 +247,12 @@ export default function FormRegist({
               <Select
                 label="Model"
                 value={selectedModelId}
-                onChange={(e) => setSelectedModelId(e.target.value)}
+                onChange={(e) => {
+                  const nextModel = modals.find((item) => item.id === e.target.value);
+                  if (nextModel?.model !== valModel) setSelectedBomKey("");
+                  setSelectedModelId(e.target.value);
+                  setModelError(null);
+                }}
                 searchable
                 searchPlaceholder={lang === "en" ? "Search model..." : "Cari model..."}
                 required
@@ -304,47 +313,30 @@ export default function FormRegist({
             </div>
 
             <div>
-              <div className="relative">
-                <Input
-                  label="Batch"
-                  type="text"
-                  name="order_number"
-                  placeholder={lang === "en" ? "Enter batch" : "Masukkan batch"}
-                  value={valBatch}
-                  onChange={handleChangeBatch}
-                  onFocus={() => setShowBatchList(true)}
-                  onBlur={() => setTimeout(() => setShowBatchList(false), 150)}
-                  autoComplete="off"
-                  required
-                />
-                {showBatchList && filteredBatches.length > 0 && (
-                  <ul className="absolute z-30 w-full max-h-52 overflow-y-auto bg-surface-container-high rounded-[12px] shadow-md mt-1 py-2">
-                    {filteredBatches.slice(0, 20).map((batch) => (
-                      <li
-                        key={batch}
-                        onMouseDown={() => {
-                          setValBatch(batch);
-                          setShowBatchList(false);
-                        }}
-                        className="px-3 py-2 text-[14px] cursor-pointer hover:bg-indigo-100"
-                      >
-                        {batch}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <Select
+                label="BOM"
+                value={selectedBom ? selectedBomKey : ""}
+                onChange={(e) => {
+                  setSelectedBomKey(e.target.value);
+                  setModelError(null);
+                }}
+                disabled={!valModel || bomLoading || bomError || bomOptions.length === 0}
+                placeholder={lang === "en" ? "Select BOM" : "Pilih BOM"}
+                searchable
+                searchPlaceholder={lang === "en" ? "Search batch or PO..." : "Cari batch atau PO..."}
+                hint={bomHint}
+                required
+              >
+                {bomOptions.map((item) => (
+                  <option key={bomKey(item)} value={bomKey(item)}>
+                    {`Batch ${item.order_number} · PO ${item.po_number}`}
+                  </option>
+                ))}
+              </Select>
             </div>
+            <Input label="Batch" name="order_number" value={selectedBom?.order_number || ""} readOnly />
+            <Input label="PO Number" name="po_number" value={selectedBom?.po_number || ""} readOnly />
             {[
-              {
-                name: "po_number",
-                label: "PO NUMBER",
-                type: "text",
-                placeholder:
-                  lang === "en" ? "Enter po number" : "Masukkan po number",
-                initialData: initialData.po_number,
-                require: true,
-              },
               {
                 name: "plan",
                 label: t("common.plan", "Plan").toUpperCase(),
