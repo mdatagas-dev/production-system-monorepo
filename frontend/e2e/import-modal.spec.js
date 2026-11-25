@@ -1,0 +1,46 @@
+import { test, expect } from '@playwright/test';
+import XLSX from 'sheetjs-style';
+for (const lang of ['id','en']) {
+ test(`imports Excel in scan modal without navigation (${lang})`, async ({ page }) => {
+  await page.addInitScript(lang => { localStorage.setItem('lang',lang); localStorage.setItem('user',JSON.stringify({roleuser:'admin'})); sessionStorage.setItem('id_regist','WRONG-STALE-ID'); },lang);
+  await page.route('**/rdps/scan', r=>r.fulfill({json:{validation:{id:'reg-modal',model:'AC',sn:'000001'},total:0,last:null,bomlist:[],weight_spec:null}}));
+  const posted=[];
+  await page.route('**/rdps/post', async r=>{posted.push(r.request().postDataJSON()); await r.fulfill({json:{data:{id:'saved'},message:'OK'}});});
+  if (lang === 'id') await page.setViewportSize({ width: 390, height: 844 });
+  const url='/studio/manage/scannings/scan/reg-modal';
+  await page.goto(url);
+  const importButton=page.getByRole('button',{name:lang==='id'?'Impor Excel':'Import Excel',exact:true});
+  await expect(page.getByRole('button',{name:lang==='id'?'Template Excel':'Excel Template',exact:true})).toBeVisible();
+  await importButton.click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const box = await dialog.locator(".modal-box").boundingBox();
+  if (lang === "en") expect(box.width).toBeGreaterThan(900);
+  expect(box.width).toBeLessThan(page.viewportSize().width);
+  const book=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['sn'],['000001']]),'Data Scan');
+  await dialog.locator('input[type=file]').setInputFiles({name:'scan.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx'})});
+  await expect(dialog.getByText('000001',{exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:lang==='id'?'Impor Semua':'Import All',exact:true}).click();
+  await expect(dialog.getByText(lang==='id'?'Semua data berhasil diimpor':'All data imported successfully',{exact:true})).toBeVisible();
+  expect(posted).toEqual([{id_regist:'reg-modal',sn:'000001'}]);
+  await expect(page).toHaveURL(new RegExp(url+'$'));
+  await dialog.getByRole('button',{name:lang==='id'?'Batal':'Cancel',exact:true}).first().click();
+  await expect(dialog).not.toBeVisible();
+  await importButton.click();
+  await expect(dialog.locator('input[type=file]')).toHaveValue('');
+  await expect(dialog.getByText('000001',{exact:true})).toHaveCount(0);
+  const many=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(many,XLSX.utils.aoa_to_sheet([['sn'],...Array.from({length:198},(_,i)=>[String(i).padStart(6,'0')])]),'Data Scan');
+  await dialog.locator('input[type=file]').setInputFiles({name:'remaining.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:XLSX.write(many,{type:'buffer',bookType:'xlsx'})});
+  const preview=dialog.getByRole('region',{name:lang==='id'?'Pratinjau impor Excel':'Excel import preview'});
+  await expect(preview.locator('tbody tr')).toHaveCount(198);
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  expect(await preview.evaluate(el=>el.scrollHeight>el.clientHeight)).toBe(true);
+  await preview.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  expect(await preview.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  expect(await dialog.locator('.modal-box').evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+  await expect(dialog.getByRole('button',{name:lang==='id'?'Batal':'Cancel',exact:true})).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+ });
+}

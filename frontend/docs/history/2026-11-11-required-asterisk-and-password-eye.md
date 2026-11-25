@@ -1,0 +1,92 @@
+# Required Input Asterisks, Password Eye Icon Fix, Multi-Column Form Grids, and Sidebar-Aligned Page Titles
+
+Date: 2026-11-11
+
+## Summary
+- Changed the required field asterisk color in `Field` from `text-on-error-container` (`#410001`, near-black) to `text-error` (`#C00010`, visible red).
+- Added missing `required` props on backend-required form fields across `formModel` (`model`), `formRegisScan` (`model`, `subline`), and `formUser` (`username`, `departement`, `roleuser`, and `password` on create).
+- Fixed the password eye toggle button in `Input` by using `!absolute` so `.btn-touch-target`'s `position: relative` rule in `globals.css` does not override `absolute` and push the button onto a new line below the input.
+- Replaced single-column / fixed-column form layouts with responsive multi-column grids (`grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3`) across `formUser`, `formModel`, `formBomlist`, `formRegisScan`, `formRecord` (and `weightGate`), and `auth/dashboard/[id]`.
+- Aligned `PageContainer` `title` props across all main and subpages with `Sidebar` menu labels (`Dashboard`, `Bomlist`, `Scanning` / `Record Scan`, `Account`, `Auth Production`, `Model`, `Line`, `UPH`, `Data Scan`).
+- Updated `DataTable` filter `Select` controls to size to their selected value (`sm:w-fit whitespace-nowrap`) and `Select` dropdown menu width to `min-w-full w-max` so neither selected filter labels nor popup options are truncated.
+- Added `badgeClass(value)` in `src/lib/categories.js` mapping each value (`IDU`, `ODU`, `CASSETTE`, `PORTABLE`, `Production`, `Rework`, `AC`, `WASHING MACHINE`, `superuser`, `admin`, `user`, plus hash fallback) to a distinct color pair, and applied it across `RegistScanClient`, `registscan/[id]`, `ModelTVClient`, `modeltv/[id]`, `dashboard/datascan`, `uph`, `auth/dashboard`, and `scanprod/history`.
+- Swapped the `primary` variant fill and hover colors in `src/components/common/Button.jsx` (`bg-on-primary-container hover:bg-primary`) so the default button state uses the deep brand navy and hover/focus lightens to `primary`.
+- Removed `isHovered` hover-expansion from `src/components/layout/Sidebar.jsx` so clicking the hamburger button immediately collapses the sidebar instead of waiting for the cursor to leave, and added `placement="right"` to `src/components/common/Tooltip.jsx` so collapsed sidebar menu items show their title in a side tooltip on hover/focus.
+- Redesigned `src/app/registscan/[id]/page.jsx` (`Detail Record Scan` / `Detail Scanning` based on department) with a summary header banner (model, unit_type & mode badges, timestamp, and `total / plan` scan progress counter), a 4-column registration metadata grid (`Waktu`, `Line`, `Order Number / Batch`, `PO Number`, `Shift`, `Plan`, `Total Scan`), a 4-column component barcode card grid showing character length badges (`char`), and bottom action buttons (`Mulai Scan`, `Riwayat`, `Edit`, `Delete`). Also matched `registscan/create`, `registscan/edit/[id]`, `scanprod/history`, and `scanprod/history/[id]` titles to `Record Scan` / `Scanning`, and shortened the history button tooltip/label to `Riwayat`.
+- Standardized all form `<Input>` placeholders to `Masukkan ...` (e.g., `Masukkan pcb idu`, `Masukkan model`, `Masukkan line`, `Masukkan po number`, etc.) across `formRegisScan`, `formBomlist`, `formUser`, `formModel`, `formRecord`, `formLine`, `formPin`, `formScanView`, and `formUph`.
+- Redesigned `/scanprod` (`src/app/scanprod/page.jsx`, `src/components/form/formRecord.jsx`, `src/components/form/weightGate.jsx`) into a unified top header card containing the model name, `unit_type` & `Mode` badges (`Production` / `Rework`), `Line`, `Batch`, `PO Number`, `Last Scan` text & `Progress Scan` (`total / plan`) summary box, `<Button>` components with Lucide icons (`Siren` / `Scale` / `Unplug` / `Upload`) for `Hubungkan Andon`, `Hubungkan Timbangan`, and `Upload`, and `BtnSave` (`Save` with check icon) on `formRecord.jsx` matching all other forms.
+- Replaced text `<Input>` fields for `Departement` (`IT`, `ENG`, `ppc`, `QC`) and `Role user` (`superuser`, `admin`, `user`) in `src/components/form/formUser.jsx` with `<Select>` dropdowns.
+- Removed `BtnDetail` and deleted the `src/app/auth/dashboard/[id]` detail page directory, replacing the Account table actions in `src/app/auth/dashboard/dashboardClient.jsx` with `BtnEdit` and `BtnDelete` (with confirmation modal).
+- Standardized toast alerts across all modules by delegating `AlertSuccess` (`src/components/alert/success.jsx`) and `AlertError` (`src/components/alert/error.jsx`) to the Material Design 3 `<Toast>` snackbar component (`src/components/alert/toast.jsx`).
+- Added and verified toast feedback on create, edit/save, and delete actions across all pages (`Account` / `/auth/dashboard`, `Model` / `/modeltv`, `Bomlist` / `/bomlist`, `Record Scan` / `/registscan`, `Riwayat` / `/scanprod/history`, `Line` / `/line`, `UPH` / `/uph`, and `Auth Production` / `/pin/create`), ensuring query param cleanup after 3 seconds preserves active table filters without route-looping.
+- Fixed 3-second table loading freeze in `src/app/auth/dashboard/dashboardClient.jsx` caused by `if (alert) return` blocking `fetchData()`: decoupled data fetching so it runs immediately on page load in parallel with toast presentation.
+- Replaced table loading spinner in `src/components/DataTable.jsx` with responsive skeleton rows (rendering `.skeleton` pill placeholders matching column alignments, widths, and checkbox state, with `aria-busy` and screen reader announcements). Added `skeletonRows` prop (default: 5).
+- Implemented optimistic delete and silent background revalidation (`silent = true`) across `Account` (`auth/dashboard/dashboardClient.jsx`), `Line` (`line/page.jsx`), `UPH` (`uph/page.jsx`), `Auth Production PIN` (`pin/create/page.jsx`), and `History Scan` (`scanprod/history/HistoryClient.jsx`). Eliminated table skeleton flash and full-table flicker on delete/add mutations. Removed redundant `router.refresh()` and duplicate `handleData()` calls in `pin/create`.
+- Created `TablePageSkeleton` (`src/components/layout/TablePageSkeleton.jsx`) and replaced blank spinner Suspense fallbacks across list routes (`src/app/auth/dashboard/page.jsx`, `src/app/modeltv/page.jsx`, `src/app/bomlist/page.jsx`, `src/app/registscan/page.jsx`, `src/app/scanprod/history/page.jsx`). Route transitions on create/edit redirect now seamlessly render the page title, card container, search bar, and table skeleton without white screen flashes or centered spinners.
+- Implemented in-memory Stale-While-Revalidate (SWR) caching across `dashboardClient.jsx`, `ModelTVClient.jsx`, `BomlistClient.jsx`, `RegistScanClient.jsx`, and `HistoryClient.jsx`. When navigating back to a list page from create or edit forms, components immediately initialize with cached data and `isLoading = false`, eliminating the 50-100ms skeleton flash/flicker while silently revalidating data in the background.
+- Added active filter clear button (`X` icon) with outline border (`border border-outline hover:border-error hover:bg-error/8 hover:text-error`) and `<Tooltip label="Hapus filter">` in `src/components/DataTable.jsx`: appears next to filter dropdowns only when at least one filter is active (`hasActiveFilters`). Supports controlled reset via `onClearFilters` prop in `RegistScanClient.jsx` and local filter reset via `setLocalFilters({})`.
+- Replaced `router.replace` with `window.history.replaceState` when removing `?alert=...` query parameters after 3 seconds in `dashboardClient.jsx`, `ModelTVClient.jsx`, `BomlistClient.jsx`, `RegistScanClient.jsx`, and `HistoryClient.jsx`, eliminating secondary Next.js client-side router transition flickers.
+- Moved create form in Auth Production (`src/app/pin/create/page.jsx`) into a modal dialog triggered by `BtnCreate` in `PageContainer actions`. Form is hidden by default and opens via `createDialogRef.current?.showModal()`, resetting and closing automatically upon successful submission. Updated `BtnCreate` (`src/components/btn/btnCreate.jsx`) to accept `onClick`.
+- Added delete confirmation modal dialog (`deleteDialogRef`) in Auth Production (`src/app/pin/create/page.jsx`). Clicking action delete button sets `deleteId` and prompts confirmation before executing optimistic delete and API call.
+- Added visual icons to dialog action buttons across modules: `Check` for save/submit/confirm, `X` for cancel/close, and `Trash2` for delete (`src/components/form/formPin.jsx`, `src/app/pin/create/page.jsx`, `src/app/auth/dashboard/dashboardClient.jsx`, `src/app/registscan/[id]/page.jsx`, `src/app/modeltv/[id]/page.jsx`, `src/components/modal/modal.jsx`, `src/components/modal/pin.jsx`, and `src/components/alert/scanFeedback.jsx`).
+- Standardized submit button in login page (`src/app/auth/login/page.jsx`) using `<Button>` with `icon={LogIn}`, `fullWidth`, and built-in loading spinner state.
+- Moved create form in UPH (`src/app/uph/page.jsx`) into a modal dialog triggered by `BtnCreate` in `PageContainer actions`. Form is hidden by default and opens via `createDialogRef.current?.showModal()`, resetting and closing automatically upon successful submission. Updated `FormUPH` (`src/components/form/formUph.jsx`) with clean modal layout, full width fields, Batal (`icon={X}`), and Simpan (`icon={Check}`).
+- Added delete confirmation modal dialog (`deleteDialogRef`) in UPH (`src/app/uph/page.jsx`) with Close (`icon={X}`) and Delete (`icon={Trash2}`) buttons.
+- Restored `<Toast>` (`src/components/alert/toast.jsx`) to the original white card design with colored left border (`border-l-4`), matching status icon colors (`#16C2B8` for success, `#E5645E` for error, `#F0A23B` for warning), uppercase status titles (`Sukses`, `Error`, `Peringatan`), dark readable text (`#161A26`), floating position at bottom-right (`fixed bottom-4 right-4`), shadow elevation, slide transition, and dismiss `X` button.
+- Replaced unfinished dashboard placeholder (`src/app/dashboard/page.jsx`) with a production UPH dashboard: 5 KPI summary cards, per-model breakdown cards, 24h/shift UPH matrix table with frozen sticky headers/columns (`border-separate border-spacing-0`, `sticky top-0 left-0 z-30`), shift-aware status indicators, and shift filter toggle (`24 Jam` vs `Shift Aktif`).
+- Fixed input focus on `/scanprod` (`src/components/form/formRecord.jsx`): removed competing `autofocus: true` on non-SN fields (`pcb_idu`, `sn_motor`, `pcb_odu`, `pcb_wm`, `frame_pcb`, `sn_carton`) and dynamically bound autofocus & ref to the first visible field (`lenValid > 0`).
+- Fixed logout redirect URL in `src/components/layout/Sidebar.jsx` to include `/scan-ac` basePath.
+- Removed dead Detail button without action in Data Scan (`src/app/dashboard/datascan/page.jsx`).
+- Standardized TV Display button in `src/app/dashboard/page.jsx` using `<Button href="/display">` avoiding nested anchor tags.
+- Fixed React DOM attribute warning during test runs in `test/weight-gate.test.mjs`.
+
+## Affected Areas
+- `src/components/DataTable.jsx`
+- `test/datatable.test.mjs`
+- `src/components/alert/success.jsx`
+- `src/components/alert/error.jsx`
+- `src/app/auth/dashboard/dashboardClient.jsx`
+- `src/app/auth/dashboard/edit/[id]/page.jsx`
+- `src/app/modeltv/edit/[id]/page.jsx`
+- `src/app/bomlist/edit/[id]/page.jsx`
+- `src/app/line/page.jsx`
+- `src/app/uph/page.jsx`
+- `src/app/pin/create/page.jsx`
+- `src/app/registscan/RegistScanClient.jsx`
+- `src/app/modeltv/ModelTVClient.jsx`
+- `src/app/bomlist/BomlistClient.jsx`
+- `src/app/scanprod/history/HistoryClient.jsx`
+- `src/lib/categories.js`
+- `src/components/common/Button.jsx`
+- `src/components/common/Tooltip.jsx`
+- `src/components/layout/Sidebar.jsx`
+- `src/app/scanprod/page.jsx`
+- `src/components/form/weightGate.jsx`
+- `src/components/common/Field.jsx`
+- `src/components/common/Input.jsx`
+- `src/components/common/Select.jsx`
+- `src/components/form/formModel.jsx`
+- `src/components/form/formBomlist.jsx`
+- `src/components/form/formRecord.jsx`
+- `src/components/form/weightGate.jsx`
+- `src/components/form/formRegisScan.jsx`
+- `src/components/form/formUser.jsx`
+- `src/app/dashboard/page.jsx`
+- `src/app/bomlist/BomlistClient.jsx`, `create/page.jsx`, `edit/[id]/page.jsx`, `[id]/page.jsx`
+- `src/app/registscan/RegistScanClient.jsx`, `create/page.jsx`, `edit/[id]/page.jsx`, `[id]/page.jsx`
+- `src/app/auth/dashboard/dashboardClient.jsx`, `create/page.jsx`, `edit/[id]/page.jsx`, `[id]/page.jsx`
+- `src/app/pin/create/page.jsx`
+- `src/app/modeltv/ModelTVClient.jsx`
+- `src/app/line/page.jsx`
+- `src/app/uph/page.jsx`
+- `src/components/alert/toast.jsx`
+- `src/app/dashboard/datascan/page.jsx`
+- `test/design-tokens.test.mjs`
+- `test/page-container.test.mjs`
+- `test/andon.test.mjs`
+- `test/weight-gate.test.mjs`
+
+## Verification
+- `node --test`: 82 passed, 0 failed.
+- `npx next build`: compiled and generated all 30 static pages without errors.
+- `npm run lint`: fails with the pre-existing `minimatch` export error.

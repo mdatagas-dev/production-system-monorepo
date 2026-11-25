@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512">
+  <title>GAS Production Logo</title>
+  <!-- Blade 1 (Top Right) - AC Airflow & Turbine -->
+  <rect x="16" y="3.5" width="12" height="5.5" rx="2.75" fill="#20277D"/>
+  <!-- Blade 2 (Bottom Right) - Washing Machine Drum Spin -->
+  <rect x="16" y="3.5" width="12" height="5.5" rx="2.75" transform="rotate(120 16 16)" fill="#6695FF"/>
+  <!-- Blade 3 (Left) - Electronics Production Cycle -->
+  <rect x="16" y="3.5" width="12" height="5.5" rx="2.75" transform="rotate(240 16 16)" fill="#20277D"/>
+  <!-- Central Motor Axis -->
+  <circle cx="16" cy="16" r="3.5" fill="#6695FF"/>
+</svg>

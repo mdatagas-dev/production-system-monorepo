@@ -1,0 +1,348 @@
+import { test, expect } from "@playwright/test";
+
+test.describe("Registscan CRUD and Navigation Flow", () => {
+  const mockCategories = {
+    data: {
+      "Air Conditioner": ["IDU", "ODU"],
+    },
+  };
+
+  const mockModels = {
+    data: [{ id: "m1", model: "TAC-09CSD", unit_type: "IDU", product: "Air Conditioner" }],
+  };
+
+  const mockLines = {
+    data: [{ id: "l1", line: "LINE 1", display: true }],
+  };
+
+  const mockBomlist = {
+    data: [
+      {
+        id: "b1",
+        model: "TAC-09CSD",
+        order_number: "BATCH-001",
+        po_number: "PO-001",
+        sn: "SN123",
+      },
+    ],
+  };
+
+  const mockRegistItem = {
+    id: "reg-1",
+    index: 1,
+    timestamps: "2026-11-12T08:00:00.000Z",
+    model: "TAC-09CSD",
+    unit_type: "IDU",
+    order_number: "BATCH-001",
+    po_number: "PO-001",
+    subline: "LINE 1",
+    plan: 100,
+    total: 25,
+    shift: "1",
+    is_rework: false,
+    sn: "SN123",
+  };
+
+  const mockRegistList = {
+    total: 1,
+    totalPages: 1,
+    data: [mockRegistItem],
+  };
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ id: "user-1", username: "superuser", depart: "IT", roleuser: "superuser" })
+      );
+    });
+
+    await page.route("**/api/meta/categories", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockCategories),
+      });
+    });
+
+    await page.route("**/api/model?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockModels),
+      });
+    });
+
+    await page.route("**/api/line*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockLines),
+      });
+    });
+
+    await page.route("**/api/bomlist?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockBomlist),
+      });
+    });
+
+    await page.route("**/api/registscan/checkregist*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [] }),
+      });
+    });
+
+    await page.route("**/api/rdps/scan*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          validation: [{ id: "val-1", label: "Model", value: "TAC-09CSD" }],
+          total: 10,
+          last: "-",
+          bomlist: [],
+        }),
+      });
+    });
+
+    await page.route("**/api/registscan?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockRegistList),
+      });
+    });
+  });
+
+  test("reads registscan list and navigates to scanprod and history via action buttons", async ({ page }) => {
+    await page.goto("/studio/manage/scannings");
+
+    await expect(page.locator("h1")).toHaveText("Scanning");
+    await expect(page.locator("table").getByText("TAC-09CSD")).toBeVisible();
+    await expect(page.getByText("BATCH-001")).toBeVisible();
+
+    // Click Scan button -> navigates to /scannings/scan/{id}
+    await page.getByRole("button", { name: "Scan" }).click();
+    await expect(page).toHaveURL(/\/scannings\/scan\/reg-1/);
+    await expect(page.getByRole("button", { name: "Hubungkan Andon" })).toBeVisible();
+
+    // The console syncs the URL id into sessionStorage for /upload/production.
+    const scanSession = await page.evaluate(() => sessionStorage.getItem("id_regist"));
+    expect(scanSession).toBe("reg-1");
+
+    // Return to registscan and click Riwayat -> navigates to /scannings/history/{id}
+    await page.goto("/studio/manage/scannings");
+    await page.getByRole("button", { name: "Riwayat" }).click();
+    await expect(page).toHaveURL(/\/manage\/scannings\/history\/reg-1/);
+  });
+
+  test("creates a new registration scan record", async ({ page }) => {
+    await page.route("**/api/registscan/post", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Data Successfuly saved" }),
+      });
+    });
+
+    await page.goto("/studio/manage/scannings");
+    await page.getByRole("link", { name: "Create" }).click();
+
+    await expect(page).toHaveURL(/\/manage\/scannings\/create/);
+    await expect(page.locator("h1")).toHaveText("Tambah Scanning");
+
+    // Model dipilih dari baris master (nama + badge unit type) — tidak ada
+    // lagi input "Unit type" terpisah.
+    const modelSelect = page.getByRole("combobox", { name: "Model" });
+    await modelSelect.click();
+    await page.getByRole("option", { name: "TAC-09CSD IDU" }).click();
+    await page.fill('input[name="subline"]', "LINE 1");
+    await page.fill('input[name="order_number"]', "BATCH-001");
+    await page.fill('input[name="po_number"]', "PO-001");
+    await page.fill('input[name="plan"]', "50");
+    await page.fill('input[name="shift"]', "1");
+
+    await page.click('button[type="submit"]:has-text("Save")');
+
+    await expect(page).toHaveURL(/\/scannings\?alert=/);
+    const toast = page.locator('[role="alert"][title="Sukses"]');
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText("Data Successfuly saved");
+  });
+
+  test("edits an existing registration record", async ({ page }) => {
+    await page.route("**/api/registscan/edit/reg-1", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Data berhasil di update" }),
+      });
+    });
+
+    await page.goto("/studio/manage/scannings/edit/reg-1");
+
+    await expect(page.locator("h1")).toHaveText("Edit Scanning");
+    // Baris master TAC-09CSD IDU terpilih otomatis dari data tersimpan.
+    await expect(page.getByRole("combobox", { name: "Model" })).toContainText(
+      "TAC-09CSD",
+    );
+    await expect(page.locator('input[name="model"]')).toHaveValue("TAC-09CSD");
+    await expect(page.locator('input[name="unit_type"]')).toHaveValue("IDU");
+
+    await page.fill('input[name="plan"]', "120");
+    await page.click('button[type="submit"]:has-text("Save")');
+
+    await expect(page).toHaveURL(/\/scannings\?alert=/);
+    const toast = page.locator('[role="alert"][title="Sukses"]');
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText("Data berhasil di update");
+  });
+
+  test("views read-only detail page with only the back action", async ({ page }) => {
+    await page.goto("/studio/manage/scannings/reg-1");
+
+    await expect(page.locator("h1")).toHaveText("Detail Scanning");
+    await expect(page.getByText("BATCH-001")).toBeVisible();
+    await expect(page.getByText("PO-001")).toBeVisible();
+
+    // Action row was removed: no delete/edit/scan/history buttons, only back.
+    await expect(page.getByRole("button", { name: /Hapus|Delete/i })).toHaveCount(0);
+    await expect(page.getByText("Kembali")).toBeVisible();
+  });
+});
+
+test.describe("Regist scan PCB field visibility by model unit type", () => {
+  const mockModels = {
+    data: [
+      { id: "m1", model: "AN05CDG", unit_type: "IDU", product: "Air Conditioner" },
+      { id: "m2", model: "AN05CDG", unit_type: "ODU", product: "Air Conditioner" },
+      { id: "m3", model: "WM-10", unit_type: null, product: "Washing Machine" },
+    ],
+  };
+
+  const mockRegistItem = {
+    id: "reg-1",
+    index: 1,
+    timestamps: "2026-11-12T08:00:00.000Z",
+    model: "AN05CDG",
+    unit_type: "IDU",
+    order_number: "BATCH-001",
+    po_number: "PO-001",
+    subline: "LINE 1",
+    plan: 100,
+    total: 25,
+    shift: "1",
+    is_rework: false,
+    sn: "SN123",
+    pcb_idu: "IDU01",
+  };
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ id: "user-1", username: "superuser", depart: "IT", roleuser: "superuser" })
+      );
+    });
+
+    await page.route("**/api/meta/categories", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { "Air Conditioner": ["IDU", "ODU"] } }),
+      });
+    });
+    await page.route("**/api/model?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockModels),
+      });
+    });
+    await page.route("**/api/line*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [{ id: "l1", line: "LINE 1", display: true }] }),
+      });
+    });
+    await page.route("**/api/bomlist?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [{ id: "b1", model: "AN05CDG", order_number: "BATCH-001" }] }),
+      });
+    });
+    await page.route("**/api/registscan/checkregist*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [] }),
+      });
+    });
+    await page.route("**/api/registscan?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ total: 1, totalPages: 1, data: [mockRegistItem] }),
+      });
+    });
+  });
+
+  test("toggles PCB IDU/ODU fields based on the chosen model row", async ({ page }) => {
+    await page.goto("/studio/manage/scannings/create");
+
+    // Before anything is picked, no PCB field is hidden.
+    await expect(page.locator('input[name="pcb_idu"]')).toBeVisible();
+    await expect(page.locator('input[name="pcb_odu"]')).toBeVisible();
+    await expect(page.locator('input[name="pcb_wm"]')).toBeVisible();
+    // Unit type rides along in the Model select — no standalone input.
+    await expect(page.locator('select[name="unit_type"]')).toHaveCount(0);
+
+    const modelSelect = page.getByRole("combobox", { name: "Model" });
+    await modelSelect.click();
+    await page.getByRole("option", { name: "AN05CDG IDU" }).click();
+    await expect(page.locator('input[name="pcb_idu"]')).toBeVisible();
+    await expect(page.locator('input[name="pcb_odu"]')).toHaveCount(0);
+    await expect(page.locator('input[name="pcb_wm"]')).toHaveCount(0);
+    await expect(page.locator('input[name="unit_type"]')).toHaveValue("IDU");
+
+    await modelSelect.click();
+    await page.getByRole("option", { name: "AN05CDG ODU" }).click();
+    await expect(page.locator('input[name="pcb_idu"]')).toHaveCount(0);
+    await expect(page.locator('input[name="pcb_odu"]')).toBeVisible();
+    await expect(page.locator('input[name="pcb_wm"]')).toHaveCount(0);
+    await expect(page.locator('input[name="unit_type"]')).toHaveValue("ODU");
+  });
+
+  test("hides PCB IDU and PCB ODU for a model without unit split (Washing Machine)", async ({ page }) => {
+    await page.goto("/studio/manage/scannings/create");
+
+    await page.getByRole("combobox", { name: "Model" }).click();
+    await page.getByRole("option", { name: "WM-10", exact: true }).click();
+
+    await expect(page.locator('input[name="pcb_idu"]')).toHaveCount(0);
+    await expect(page.locator('input[name="pcb_odu"]')).toHaveCount(0);
+    await expect(page.locator('input[name="pcb_wm"]')).toBeVisible();
+    // No unit_type key is sent for a model without unit split (as before).
+    await expect(page.locator('input[name="unit_type"]')).toHaveCount(0);
+  });
+
+  test("edit form shows only the stored unit type's PCB field", async ({ page }) => {
+    await page.goto("/studio/manage/scannings/edit/reg-1");
+
+    await expect(page.getByRole("combobox", { name: "Model" })).toContainText(
+      "AN05CDG",
+    );
+    await expect(page.locator('input[name="unit_type"]')).toHaveValue("IDU");
+    await expect(page.locator('input[name="pcb_idu"]')).toBeVisible();
+    await expect(page.locator('input[name="pcb_idu"]')).toHaveValue("IDU01");
+    await expect(page.locator('input[name="pcb_odu"]')).toHaveCount(0);
+    await expect(page.locator('input[name="pcb_wm"]')).toHaveCount(0);
+  });
+});

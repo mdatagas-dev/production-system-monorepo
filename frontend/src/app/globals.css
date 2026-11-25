@@ -1,0 +1,357 @@
+@import "tailwindcss";
+
+/* DaisyUI's bundled themes are not loaded.
+   They each ship a `[data-theme=<name>]` block, which outranks any `:root` or
+   `[data-theme]` override and would restore DaisyUI's own palette — this is
+   exactly why components used to hardcode #20277D to escape `corporate`.
+   The brand theme is defined below instead, so DaisyUI components inherit MD3
+   roles and the layout's existing data-theme="corporate" attribute is inert. */
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* ---------------------------------------------------------------------------
+   Design System color tokens (see DESIGN.md).
+   Brand source color: #20277D
+   --------------------------------------------------------------------------- */
+@theme {
+  /* Brand colors */
+  --color-primary: #20277D;
+  --color-secondary: #6695FF;
+  --color-on-secondary: #161A26;
+  --color-primary-hover: #191F64;
+  --color-primary-ink: #20277D;
+  --color-primary-soft: #EEF3FF;
+  --color-on-primary: #FFFFFF;
+  --color-app: #F0F3FA;
+  --color-surface: #FFFFFF;
+  --color-sidebar: #F7F9FD;
+  --color-subtle: #EDF1F9;
+  --color-line: #E2E5EE;
+  --color-line-strong: #CBD0DE;
+  --color-ink: #161A26;
+  --color-ink-soft: #555C6E;
+  --color-ink-muted: #8890A4;
+  --color-success: #16C2B8;
+  --color-warning: #F0A23B;
+  --color-danger: #E5645E;
+  --color-danger-ink: #C0453F;
+
+  /* Material Design 3 / semantic role mappings */
+  --color-error: #E5645E;
+  --color-on-error: #161A26;
+  --color-error-container: #FFDAD5;
+  --color-on-error-container: #410001;
+
+  --color-primary-container: #EEF3FF;
+  --color-on-primary-container: #20277D;
+  --color-secondary-container: #EDF1F9;
+  --color-on-secondary-container: #161A26;
+  --color-tertiary: #6695FF;
+  --color-on-tertiary: #161A26;
+  --color-tertiary-container: #EDF1F9;
+  --color-on-tertiary-container: #161A26;
+
+  --color-on-surface: #161A26;
+  --color-surface-variant: #EDF1F9;
+  --color-on-surface-variant: #555C6E;
+  --color-surface-dim: #EDF1F9;
+  --color-surface-bright: #FFFFFF;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #F7F9FD;
+  --color-surface-container: #F0F3FA;
+  --color-surface-container-high: #EDF1F9;
+  --color-surface-container-highest: #E2E5EE;
+
+  --color-outline: #CBD0DE;
+  --color-outline-variant: #E2E5EE;
+  --color-inverse-surface: #161A26;
+  --color-inverse-on-surface: #FFFFFF;
+  --color-inverse-primary: #6695FF;
+  --color-scrim: #000000;
+
+  /* Elevation and shadows */
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.05), 0 1px 2px rgba(16, 24, 40, 0.03);
+  --shadow-md: 0 4px 20px -2px rgba(16, 24, 40, 0.08), 0 2px 6px -1px rgba(16, 24, 40, 0.04);
+
+  /* Shape scale */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+  --radius-pill: 9999px;
+  --radius-full: 9999px;
+
+  /* MD3 motion easing */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0, 1);
+  --ease-accelerate: cubic-bezier(0.3, 0, 1, 1);
+}
+
+/* ---------------------------------------------------------------------------
+   Dark theme (DESIGN.md).
+   Applies under `@media (prefers-color-scheme: dark)` guarded by
+   `:root:not([data-theme="light"])`, and under `:root[data-theme="dark"]` for
+   a manual toggle. Every on-* role is verified >=4.5:1 against its background.
+   --------------------------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-primary: #3B5BF5;
+    --color-secondary: #80A8FF;
+    --color-on-secondary: #10121A;
+    --color-primary-hover: #324ED9;
+    --color-primary-ink: #7998FF;
+    --color-primary-soft: #1E2646;
+    --color-on-primary: #FFFFFF;
+    --color-app: #10121A;
+    --color-surface: #181B26;
+    --color-sidebar: #141620;
+    --color-subtle: #212534;
+    --color-line: #262B3A;
+    --color-line-strong: #363D52;
+    --color-ink: #F1F3F9;
+    --color-ink-soft: #9EA6B8;
+    --color-ink-muted: #6B7388;
+    --color-success: #20C997;
+    --color-warning: #F59F00;
+    --color-danger: #F87171;
+    --color-danger-ink: #FCA5A5;
+
+    /* Semantic / MD3 mapping */
+    --color-error: #F87171;
+    --color-on-error: #10121A;
+    --color-error-container: #93000A;
+    --color-on-error-container: #FCA5A5;
+    --color-primary-container: #1E2646;
+    --color-on-primary-container: #7998FF;
+    --color-secondary-container: #212534;
+    --color-on-secondary-container: #F1F3F9;
+    --color-tertiary: #80A8FF;
+    --color-on-tertiary: #10121A;
+    --color-tertiary-container: #212534;
+    --color-on-tertiary-container: #F1F3F9;
+    --color-on-surface: #F1F3F9;
+    --color-surface-variant: #212534;
+    --color-on-surface-variant: #9EA6B8;
+    --color-surface-dim: #10121A;
+    --color-surface-bright: #262B3A;
+    --color-surface-container-lowest: #10121A;
+    --color-surface-container-low: #141620;
+    --color-surface-container: #181B26;
+    --color-surface-container-high: #212534;
+    --color-surface-container-highest: #262B3A;
+    --color-outline: #363D52;
+    --color-outline-variant: #262B3A;
+    --color-inverse-surface: #F1F3F9;
+    --color-inverse-on-surface: #10121A;
+    --color-inverse-primary: #20277D;
+
+    /* DaisyUI dark mapping */
+    --color-primary-content: #FFFFFF;
+    --color-secondary-content: #10121A;
+    --color-accent: #80A8FF;
+    --color-accent-content: #10121A;
+    --color-neutral: #F1F3F9;
+    --color-neutral-content: #10121A;
+    --color-base-100: #181B26;
+    --color-base-200: #141620;
+    --color-base-300: #212534;
+    --color-base-content: #F1F3F9;
+    --color-info: #3B5BF5;
+    --color-info-content: #FFFFFF;
+    --color-error-content: #10121A;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #3B5BF5;
+  --color-secondary: #80A8FF;
+  --color-on-secondary: #10121A;
+  --color-primary-hover: #324ED9;
+  --color-primary-ink: #7998FF;
+  --color-primary-soft: #1E2646;
+  --color-on-primary: #FFFFFF;
+  --color-app: #10121A;
+  --color-surface: #181B26;
+  --color-sidebar: #141620;
+  --color-subtle: #212534;
+  --color-line: #262B3A;
+  --color-line-strong: #363D52;
+  --color-ink: #F1F3F9;
+  --color-ink-soft: #9EA6B8;
+  --color-ink-muted: #6B7388;
+  --color-success: #20C997;
+  --color-warning: #F59F00;
+  --color-danger: #F87171;
+  --color-danger-ink: #FCA5A5;
+
+  /* Semantic / MD3 mapping */
+  --color-error: #F87171;
+  --color-on-error: #10121A;
+  --color-error-container: #93000A;
+  --color-on-error-container: #FCA5A5;
+  --color-primary-container: #1E2646;
+  --color-on-primary-container: #7998FF;
+  --color-secondary-container: #212534;
+  --color-on-secondary-container: #F1F3F9;
+  --color-tertiary: #80A8FF;
+  --color-on-tertiary: #10121A;
+  --color-tertiary-container: #212534;
+  --color-on-tertiary-container: #F1F3F9;
+  --color-on-surface: #F1F3F9;
+  --color-surface-variant: #212534;
+  --color-on-surface-variant: #9EA6B8;
+  --color-surface-dim: #10121A;
+  --color-surface-bright: #262B3A;
+  --color-surface-container-lowest: #10121A;
+  --color-surface-container-low: #141620;
+  --color-surface-container: #181B26;
+  --color-surface-container-high: #212534;
+  --color-surface-container-highest: #262B3A;
+  --color-outline: #363D52;
+  --color-outline-variant: #262B3A;
+  --color-inverse-surface: #F1F3F9;
+  --color-inverse-on-surface: #10121A;
+  --color-inverse-primary: #20277D;
+
+  /* DaisyUI dark mapping */
+  --radius-box: 28px;
+  --radius-field: 12px;
+  --radius-selector: 9999px;
+  --border: 1px;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --depth: 1;
+  --color-primary-content: #FFFFFF;
+  --color-secondary-content: #10121A;
+  --color-accent: #80A8FF;
+  --color-accent-content: #10121A;
+  --color-neutral: #F1F3F9;
+  --color-neutral-content: #10121A;
+  --color-base-100: #181B26;
+  --color-base-200: #141620;
+  --color-base-300: #212534;
+  --color-base-content: #F1F3F9;
+  --color-info: #3B5BF5;
+  --color-info-content: #FFFFFF;
+  --color-error-content: #10121A;
+}
+
+html {
+  font-size: 106.25%;
+}
+
+body {
+  font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  @apply antialiased bg-surface text-on-surface;
+}
+
+/* Map DaisyUI's theme variables onto the MD3 roles.
+
+   The `corporate` theme set --color-primary to its own blue, which is why
+   Button.jsx, Header.jsx, Sidebar.jsx and others hardcoded #20277D to escape
+   it. Binding DaisyUI to the MD3 roles here fixes that at the root, so
+   `btn-primary` and friends render brand colors and the hex literals can go.
+   DaisyUI 5 names these --color-*. With its bundled themes disabled above,
+   nothing else declares them, so a plain :root is enough and no specificity
+   contest can arise. `[data-theme]` is kept alongside it only so the layout's
+   existing data-theme attribute cannot reintroduce one. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --radius-box: 28px;
+  --radius-field: 12px;
+  --radius-selector: 9999px;
+  --border: 1px;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --depth: 1;
+  --color-primary: #20277D;
+  --color-primary-content: #FFFFFF;
+  --color-secondary: #6695FF;
+  --color-secondary-content: #FFFFFF;
+  --color-accent: #6695FF;
+  --color-accent-content: #FFFFFF;
+  --color-neutral: #161A26;
+  --color-neutral-content: #FFFFFF;
+  --color-base-100: #FFFFFF;
+  --color-base-200: #F0F3FA;
+  --color-base-300: #EDF1F9;
+  --color-base-content: #161A26;
+  --color-info: #20277D;
+  --color-info-content: #FFFFFF;
+  --color-success: #16C2B8;
+  --color-success-content: #FFFFFF;
+  --color-warning: #F0A23B;
+  --color-warning-content: #FFFFFF;
+  --color-error: #E5645E;
+  --color-error-content: #FFFFFF;
+}
+
+/* Extends a control's pointer/touch hit area to the 48x48 minimum MD3 asks for
+   without changing its painted size. Used by icon-only buttons, which render
+   at 36-40px. The overlay is transparent and non-painting; it must not capture
+   events for a disabled control, hence the :disabled guard. */
+.modal-box {
+  border-radius: var(--radius-xl, 28px);
+}
+
+.btn-touch-target {
+  position: relative;
+}
+
+.btn-touch-target::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  min-width: 48px;
+  min-height: 48px;
+  width: 100%;
+  height: 100%;
+}
+
+.btn-touch-target:disabled::after {
+  content: none;
+}
+
+/* Number inputs: hide the native up/down spinners. The arrows are easy to hit
+   by accident (especially with a scroll wheel over the field) and are not part
+   of the design. Keyboard arrows and typing still work. */
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@keyframes scan-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scan-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

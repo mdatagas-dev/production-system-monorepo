@@ -1,0 +1,49 @@
+{
+  "name": "fe-scanprod",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test",
+    "test:e2e": "playwright test",
+    "lint": "next lint",
+    "clean": "rimraf .next"
+  },
+  "dependencies": {
+    "daisyui": "^5.7.37",
+    "dotenv": "^16.5.0",
+    "jwt-decode": "^4.0.0",
+    "lucide-react": "^1.70.0",
+    "next": "^15.5.18",
+    "nodemon": "^3.1.10",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sheetjs-style": "^0.15.8",
+    "tailwindcss": "^4.1.8"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3",
+    "@next/eslint-plugin-next": "^15.5.4",
+    "@playwright/test": "^1.65.0",
+    "@tailwindcss/postcss": "^4.1.8",
+    "eslint": "^9",
+    "eslint-config-next": "15.3.2",
+    "rimraf": "^6.0.1"
+  },
+  "overrides": {
+    "postcss": "^8.5.10",
+    "sheetjs-style": {
+      "xlsx": "npm:@sheetjs/xlsx"
+    },
+    "glob": "^10.4.7",
+    "minimatch": "^9.0.5",
+    "brace-expansion": "^2.0.1",
+    "ajv": "^6.14.0",
+    "flatted": "^3.3.2",
+    "js-yaml": "^4.1.0",
+    "picomatch": "^4.0.3",
+    "tar": "^7.4.3"
+  }
+}
