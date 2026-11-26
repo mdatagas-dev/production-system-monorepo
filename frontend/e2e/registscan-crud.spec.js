@@ -172,7 +172,8 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
     await page.getByRole("option", { name: "Batch BATCH-001 · PO PO-001", exact: true }).click();
     await expect(page.locator('input[name="order_number"]')).toHaveValue("BATCH-001");
     await expect(page.locator('input[name="po_number"]')).toHaveValue("PO-001");
-    await expect(page.locator('input[name="po_number"]')).toHaveAttribute("readonly", "");
+    await expect(page.locator('input[name="order_number"]')).toHaveAttribute("type", "hidden");
+    await expect(page.locator('input[name="po_number"]')).toHaveAttribute("type", "hidden");
     await page.fill('input[name="plan"]', "50");
     await page.fill('input[name="shift"]', "1");
 

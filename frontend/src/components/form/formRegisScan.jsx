@@ -334,8 +334,8 @@ export default function FormRegist({
                 ))}
               </Select>
             </div>
-            <Input label="Batch" name="order_number" value={selectedBom?.order_number || ""} readOnly />
-            <Input label="PO Number" name="po_number" value={selectedBom?.po_number || ""} readOnly />
+            <input type="hidden" name="order_number" value={selectedBom?.order_number || ""} />
+            <input type="hidden" name="po_number" value={selectedBom?.po_number || ""} />
             {[
               {
                 name: "plan",
