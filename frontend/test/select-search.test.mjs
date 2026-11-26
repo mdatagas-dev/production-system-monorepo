@@ -4,7 +4,7 @@ import { filterSelectOptions } from "../src/lib/selectSearch.mjs";
 
 const options = [
   { value: "ac", label: "AC" },
-  { value: "idu", label: "IDU (Indoor Unit)" },
+  { value: "idu", label: "IDU (IDU Unit)" },
   { value: "odu", label: "ODU (Outdoor Unit)" },
   { value: "wm", label: "Washing Machine" },
 ];

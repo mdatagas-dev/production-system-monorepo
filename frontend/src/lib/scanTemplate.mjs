@@ -1,5 +1,5 @@
 const FIELDS = ['sn', 'pcb_idu', 'sn_motor', 'pcb_odu', 'pcb_wm', 'frame_pcb', 'sn_carton'];
-const LABELS = ['Serial Number', 'PCB Indoor', 'SN Motor', 'PCB Outdoor / Portable', 'PCB WM', 'Frame PCB', 'SN Karton / Carton'];
+const LABELS = ['Serial Number', 'PCB IDU', 'SN Motor', 'PCB Outdoor / Portable', 'PCB WM', 'Frame PCB', 'SN Karton / Carton'];
 
 export function templateColumns(registration) {
   return FIELDS.filter(key => Boolean(registration?.[key]?.length));

@@ -37,7 +37,7 @@ export default function FormRecordScanPage({
     },
     {
       name: "pcb_idu",
-      label: "PCB INDOOR",
+      label: "PCB IDU",
       placeholder: lang === "en" ? "Enter pcb idu" : "Masukkan pcb idu",
       type: "text",
       defaultValue: initialData?.pcb_idu,

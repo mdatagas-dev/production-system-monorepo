@@ -62,7 +62,7 @@ function loadComponent(filename, mocks = {}) {
 test("weight gate renders a big live-weight card with min, max and tolerance without a popup", () => {
   const connectionTarget = {};
   const html = renderToStaticMarkup(createElement(loadComponent("weightGate.jsx"), {
-    registration: { id: 1, model: "AC TEST", unit_type: "INDOOR" },
+    registration: { id: 1, model: "AC TEST", unit_type: "IDU" },
     spec: { min: 9.5, max: 10.5, freshness_ms: 2000, unit: "kg" },
     gateRef: { current: null },
     cycle: 0,

@@ -71,7 +71,7 @@ export default function DetailRegistScanPage() {
   const componentFields = [
     { label: "Serial Number (SN)", value: item.sn },
     { label: "Motor", value: item.sn_motor },
-    { label: "PCB Indoor (IDU)", value: item.pcb_idu },
+    { label: "PCB IDU (IDU)", value: item.pcb_idu },
     { label: "PCB ODU / Portable", value: item.pcb_odu },
     { label: "PCB WM", value: item.pcb_wm },
     { label: "Frame PCB", value: item.frame_pcb },

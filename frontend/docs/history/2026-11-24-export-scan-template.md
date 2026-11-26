@@ -24,7 +24,7 @@ Date: 2026-11-24
 - Blank cells are serialized with text number formats and no values, so leading zeros are preserved when operators fill them and unused rows are not treated as scan data.
 
 ## Follow-up: Match Visible Scan Inputs
-- The operator's real registration displayed SN, PCB Indoor and SN Carton, while its BOM omitted SN Carton. Changed template column selection to the registration fields used by the scan form, instead of BOM contents. Hidden/unconfigured fields no longer appear solely because they exist in BOM records.
+- The operator's real registration displayed SN, PCB IDU and SN Carton, while its BOM omitted SN Carton. Changed template column selection to the registration fields used by the scan form, instead of BOM contents. Hidden/unconfigured fields no longer appear solely because they exist in BOM records.
 - Removed Excel header comments that appeared as overlapping note popups. Moved field descriptions into the separate instructions sheet.
 - Regression fixtures now deliberately omit SN Carton from the BOM and include an unrelated PCB Outdoor field; downloads must still contain exactly sn, pcb_idu and sn_carton, with no cell comments.
 - Verification: `npm test` 126 passed; production build exit 0 with the existing minimatch lint error; `npx playwright test e2e/scan-template.spec.js --workers=1` 2 passed against the isolated production build; `git diff --check` passed.
