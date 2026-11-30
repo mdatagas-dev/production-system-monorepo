@@ -109,7 +109,7 @@ model line {
   line               String?   @db.VarChar(255)
   display            Boolean   @default(true)
   uph_uph_lineToline uph[]     @relation("uph_lineToline")
-  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  created_at         DateTime? @default(now()) @db.Timestamptz(6)
   updated_at         DateTime? @updatedAt @db.Timestamptz(6)
   deleted_at         DateTime? @db.Timestamptz(6)
 
@@ -129,7 +129,7 @@ model model {
   linkimage            String?   @db.VarChar(255)
   product              String?   @db.VarChar
   uph_uph_modelTomodel uph[]     @relation("uph_modelTomodel")
-  created_at           DateTime  @default(now()) @db.Timestamptz(6)
+  created_at           DateTime? @default(now()) @db.Timestamptz(6)
   updated_at           DateTime? @updatedAt @db.Timestamptz(6)
   deleted_at           DateTime? @db.Timestamptz(6)
 
@@ -143,7 +143,7 @@ model uph {
   uph                    Int?
   line_uph_lineToline    line?     @relation("uph_lineToline", fields: [line], references: [id], onDelete: NoAction, onUpdate: NoAction)
   model_uph_modelTomodel model?    @relation("uph_modelTomodel", fields: [model], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+  created_at             DateTime? @default(now()) @db.Timestamptz(6)
   updated_at             DateTime? @updatedAt @db.Timestamptz(6)
   deleted_at             DateTime? @db.Timestamptz(6)
 }
@@ -157,7 +157,7 @@ model users {
   departement String    @db.VarChar(255)
   section     String?   @db.VarChar(255)
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  created_at  DateTime? @default(now()) @db.Timestamptz(6)
   updated_at  DateTime? @updatedAt @db.Timestamptz(6)
   deleted_at  DateTime? @db.Timestamptz(6)
 
@@ -165,6 +165,7 @@ model users {
 }
 
 model weight_check {
+  is_legacy     Boolean  @default(false)
   id            String   @id @db.Uuid
   id_regist     String   @db.Uuid
   registration  registscan @relation(fields: [id_regist], references: [id], onDelete: Restrict, onUpdate: NoAction)
@@ -172,14 +173,14 @@ model weight_check {
   model         String   @db.VarChar(255)
   unit_type     String?  @db.VarChar(10)
   station       String   @db.VarChar(255)
-  scale         String   @default("TBS-15CC") @db.VarChar(50)
-  spec_revision String   @db.VarChar(80)
-  min_kg        Decimal  @db.Decimal(8, 4)
-  max_kg        Decimal  @db.Decimal(8, 4)
+  scale         String?   @default("TBS-15CC") @db.VarChar(50)
+  spec_revision String?   @db.VarChar(80)
+  min_kg        Decimal?  @db.Decimal(8, 4)
+  max_kg        Decimal?  @db.Decimal(8, 4)
   measured_kg   Decimal  @db.Decimal(8, 4)
-  raw           String   @db.VarChar(64)
-  verdict       String   @db.VarChar(4)
-  created_at    DateTime @default(now()) @db.Timestamptz(3)
+  raw           String?   @db.VarChar(64)
+  verdict       String?   @db.VarChar(4)
+  created_at    DateTime? @default(now()) @db.Timestamptz(3)
   // Measurement fields stay immutable; scan linkage is populated once on consumption.
   scan_id       String?  @unique @db.Uuid
   sn            String?  @db.VarChar(255)
@@ -191,7 +192,7 @@ model pin {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   pin        Int?
   date       DateTime? @default(now()) @db.Date
-  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
   updated_at DateTime? @updatedAt @db.Timestamptz(6)
   deleted_at DateTime? @db.Timestamptz(6)
 

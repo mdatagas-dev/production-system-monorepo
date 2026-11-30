@@ -20,6 +20,7 @@ export default (phase) => {
   }
 
   return {
+    output: "standalone",
     basePath: "/studio",
     // Teruskan /api/* ke backend tanpa membuat browser lintas-origin.
     async rewrites() {

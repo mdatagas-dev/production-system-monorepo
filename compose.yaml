@@ -1,0 +1,91 @@
+name: gas-production
+
+x-backend-environment: &backend-environment
+  NODE_ENV: production
+  TZ: Asia/Jakarta
+  PORT: "3001"
+  DATABASE_URL: postgresql://${POSTGRES_USER:-gas_app}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.docker}@postgres:5432/${POSTGRES_DB:-gas_production_system}
+  REDIS_URL: redis://redis:6379
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  SESSION_TTL: ${SESSION_TTL:-28800}
+  CORS_ORIGINS: ${CORS_ORIGINS:-}
+  PACKING_OUTPUT_PATTERNS: ${PACKING_OUTPUT_PATTERNS:-PACKING OUTPUT}
+
+services:
+  postgres:
+    image: postgres:18.6-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gas_production_system}
+      POSTGRES_USER: ${POSTGRES_USER:-gas_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.docker}
+      TZ: Asia/Jakarta
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: ./backend
+      target: migrator
+    environment: *backend-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+      target: runner
+    environment: *backend-environment
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL_PRODUCTION: http://backend:3001
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads:

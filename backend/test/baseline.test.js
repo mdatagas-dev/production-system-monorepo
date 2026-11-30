@@ -58,7 +58,7 @@ test("route fixes use the current Prisma schema and SQL shape", () => {
   );
   assert.doesNotMatch(exportRoute, /wm_binding/);
   assert.match(schema, /@db\.Timestamp\(0\)/);
-  assert.match(schema, /created_at\s+DateTime\s+@default\(now\(\)\)\s+@db\.Timestamptz\(3\)/);
+  assert.match(schema, /created_at\s+DateTime\?\s+@default\(now\(\)\)\s+@db\.Timestamptz\(3\)/);
   assert.match(schema, /po_number\s+String\?\s+@db\.VarChar\(255\)/);
 });
 
