@@ -2,7 +2,7 @@
 
 import Button from "@/components/common/Button";
 import { Check } from "lucide-react";
-
+import { useLanguage } from "@/hooks/useLanguage";
 import { useEffect, useRef } from "react";
 
 function SuccessIcon() {
@@ -41,7 +41,7 @@ function ErrorIcon() {
   );
 }
 
-function SuccessToast({ message }) {
+function SuccessToast({ message, lang }) {
   return (
     <div className="toast toast-top toast-center z-50 w-full max-w-xl p-4 motion-safe:animate-[scan-toast-in_180ms_ease-out]">
       <div
@@ -52,7 +52,7 @@ function SuccessToast({ message }) {
       >
         <SuccessIcon />
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-bold">Scan berhasil</h2>
+          <h2 className="text-xl font-bold">{lang === "en" ? "Scan successful" : "Scan berhasil"}</h2>
           <p className="break-words text-base">{message}</p>
         </div>
       </div>
@@ -60,7 +60,7 @@ function SuccessToast({ message }) {
   );
 }
 
-function ErrorDialog({ message, onDismiss, unknown }) {
+function ErrorDialog({ message, onDismiss, unknown, lang }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -76,34 +76,28 @@ function ErrorDialog({ message, onDismiss, unknown }) {
     <dialog
       aria-describedby="scan-error-description"
       aria-labelledby="scan-error-title"
-      className="modal backdrop:bg-black/55"
+      className="modal modal-bottom sm:modal-middle"
       onCancel={(event) => event.preventDefault()}
       ref={dialogRef}
       role="alertdialog"
     >
-      <div className="modal-box max-w-2xl bg-transparent p-0 shadow-none">
-        <div className="alert alert-error alert-soft alert-vertical w-full gap-6 px-8 py-8 shadow-2xl motion-safe:animate-[scan-dialog-in_180ms_ease-out] sm:alert-horizontal">
-          <ErrorIcon />
-          <div className="min-w-0 flex-1 text-center sm:text-left">
-            <h2 className="text-2xl font-bold" id="scan-error-title">
-              {unknown ? "Hasil scan belum diketahui" : "Scan gagal"}
-            </h2>
-            <p
-              className="mt-1 break-words text-lg"
-              id="scan-error-description"
+      <div className="modal-box rounded-[28px]">
+        <h3 className="font-bold text-lg" id="scan-error-title">
+          {unknown ? (lang === "en" ? "Scan result unknown" : "Hasil scan belum diketahui") : (lang === "en" ? "Scan failed" : "Scan gagal")}
+        </h3>
+        <p className="py-4 break-words" id="scan-error-description">
+          {message}
+        </p>
+        <div className="modal-action">
+          <form method="dialog">
+            <Button
+              autoFocus
+              variant="primary"
+              onClick={onDismiss}
             >
-              {message}
-            </p>
-          </div>
-          <Button
-            autoFocus
-            variant="danger"
-            icon={Check}
-            className="min-w-32"
-            onClick={onDismiss}
-          >
-            OK
-          </Button>
+              {lang === "en" ? "OK" : "OK"}
+            </Button>
+          </form>
         </div>
       </div>
     </dialog>
@@ -111,11 +105,14 @@ function ErrorDialog({ message, onDismiss, unknown }) {
 }
 
 export default function ScanFeedback({ type, message, onDismiss }) {
+  const { lang = "id" } =
+    (typeof useLanguage === "function" ? useLanguage() : null) || {};
+
   if (!type || !message) return null;
 
   return type === "success" ? (
-    <SuccessToast message={message} />
+    <SuccessToast message={message} lang={lang} />
   ) : (
-    <ErrorDialog message={message} onDismiss={onDismiss} unknown={type === "unknown"} />
+    <ErrorDialog message={message} onDismiss={onDismiss} unknown={type === "unknown"} lang={lang} />
   );
 }
