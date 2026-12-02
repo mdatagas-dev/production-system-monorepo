@@ -190,6 +190,7 @@ test.describe.serial("Live Local Backend CRUD Integration", () => {
     await page.getByRole("option", { name: "IT", exact: true }).click();
 
     await createModal.locator('input[name="fullname"]').fill("Operator Live Test");
+    await createModal.locator('input[name="password"]').fill("CustomPassword42!");
     await createModal.locator('button[type="submit"]:has-text("Simpan")').click();
 
     await expect(page).toHaveURL(/\/master\/users$/);

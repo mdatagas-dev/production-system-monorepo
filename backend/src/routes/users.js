@@ -127,6 +127,10 @@ router.post("/regist", async (req, res) => {
     return res.status(400).json({ error: "Role tidak valid" });
   }
 
+  if (typeof password !== "string" || !password.trim()) {
+    return res.status(400).json({ error: "Password wajib diisi" });
+  }
+
   try {
     const existingUser = await prisma.users.findFirst({
       where: {

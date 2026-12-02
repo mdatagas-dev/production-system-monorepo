@@ -1,7 +1,7 @@
 "use client";
 
 import { USER_ROLES, userRole } from "@/lib/userRoles.mjs";
-import { Check, Info, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import Select from "@/components/common/Select";
@@ -13,20 +13,6 @@ const FormUser = ({ onSubmit, onCancel, initialData = {} }) => {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      {!initialData.id && (
-        <div role="status" className="flex items-start gap-3 rounded-[6px] border border-outline-variant border-l-4 border-l-primary bg-surface px-4 py-3 text-on-surface shadow-sm">
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary-ink" aria-hidden="true" />
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-on-surface-variant">
-              {lang === "en" ? "Information" : "Informasi"}
-            </p>
-            <p className="text-sm">
-              {lang === "en" ? "Default password for new accounts: " : "Password default akun baru: "}
-              <strong>Minimal8@</strong>
-            </p>
-          </div>
-        </div>
-      )}
       <Input
         type="text"
         label="Username"
@@ -59,7 +45,16 @@ const FormUser = ({ onSubmit, onCancel, initialData = {} }) => {
         required
         fieldClassName="w-full"
       />
-      {!initialData.id && <input type="hidden" name="password" value="Minimal8@" />}
+      <Input
+        type="password"
+        label="Password"
+        name="password"
+        placeholder={lang === "en" ? "Enter password" : "Masukkan password"}
+        autoComplete="new-password"
+        required={!initialData.id}
+        hint={initialData.id ? (lang === "en" ? "Leave blank to keep the current password" : "Kosongkan jika tidak ingin mengubah password") : undefined}
+        fieldClassName="w-full"
+      />
       <div className="modal-action mt-2 flex justify-end gap-2">
         {onCancel && (
           <Button type="button" variant="secondary" icon={X} onClick={onCancel}>

@@ -60,6 +60,7 @@ test.describe("User Management CRUD Flow", () => {
     await modal.locator('input[name="username"]').fill("newuser");
     await modal.locator('select[name="roleuser"]').selectOption("IT");
     await modal.locator('input[name="fullname"]').fill("Operator Baru");
+    await modal.locator('input[name="password"]').fill("CustomPassword42!");
 
     await modal.locator('button[type="submit"]:has-text("Save")').click();
 

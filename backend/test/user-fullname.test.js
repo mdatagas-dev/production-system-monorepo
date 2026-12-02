@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
+const bcrypt = require('bcrypt');
 const prisma = require('../lib/prisma');
 const users = require('../src/routes/users');
 
@@ -21,10 +22,17 @@ test('account creation validates and stores full name without an email', async (
       const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', roleuser: 'IT', fullname }) });
       assert.equal(result.status, 400);
     }
+    for (const password of [undefined, null, '', ' ', 123]) {
+      const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password, roleuser: 'IT', fullname: 'Operator' }) });
+      assert.equal(result.status, 400);
+      assert.equal((await result.json()).error, 'Password wajib diisi');
+    }
     const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', roleuser: 'IT', fullname: ' Operator Produksi ' }) });
     assert.equal(result.status, 201);
     assert.equal(saved.fullname, 'Operator Produksi');
     assert.equal(saved.username, 'operator');
+    assert.equal(await bcrypt.compare('test-password', saved.hash), true);
+    assert.equal('password' in saved, false);
     assert.equal('email' in saved, false);
   } finally {
     prisma.users.findFirst = originalFind;
