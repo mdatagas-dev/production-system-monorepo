@@ -9,7 +9,7 @@ test.describe("User Management CRUD Flow", () => {
         id: "user-1",
         username: "operator01",
         fullname: "Operator Satu",
-        roleuser: "user", departement: "IT",
+        roleuser: "user", departement: "IT", section: "Support",
       },
     ],
   };
@@ -39,10 +39,14 @@ test.describe("User Management CRUD Flow", () => {
     await expect(page.locator("h1")).toHaveText("User");
     await expect(page.getByRole("cell", { name: "operator01", exact: true })).toBeVisible();
     await expect(page.locator("table").getByText("IT", { exact: true })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Section", exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Support", exact: true })).toBeVisible();
   });
 
   test("creates a new user via modal without leaving the page", async ({ page }) => {
+    let payload;
     await page.route("**/api/users/regist", async (route) => {
+      payload = route.request().postDataJSON();
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -67,6 +71,7 @@ test.describe("User Management CRUD Flow", () => {
     await expect(modal.getByRole("option", { name: "QC", exact: true })).toBeVisible();
     await modal.getByRole("option", { name: "IT", exact: true }).click();
     await expect(modal.locator('select[name="departement"]')).toHaveValue("IT");
+    await modal.getByLabel("Section", { exact: true }).fill("Production");
     await modal.locator('input[name="fullname"]').fill("Operator Baru");
     await modal.locator('input[name="password"]').fill("CustomPassword42!");
 
@@ -77,10 +82,13 @@ test.describe("User Management CRUD Flow", () => {
     const toast = page.locator('[role="alert"][title="Success"]');
     await expect(toast).toBeVisible();
     await expect(toast).toContainText("user berhasil di tambahkan");
+    expect(payload.section).toBe("Production");
   });
 
   test("edits an existing user via modal without leaving the page", async ({ page }) => {
+    let payload;
     await page.route("**/api/users/update/*", async (route) => {
+      payload = route.request().postDataJSON();
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -97,6 +105,8 @@ test.describe("User Management CRUD Flow", () => {
     await expect(page).toHaveURL(/\/master\/users$/);
     await expect(modal.locator('input[name="username"]')).toHaveValue("operator01");
 
+    await expect(modal.getByLabel("Section", { exact: true })).toHaveValue("Support");
+    await modal.getByLabel("Section", { exact: true }).fill("");
     await modal.locator('input[name="fullname"]').fill("Operator Diubah");
     await modal.locator('button[type="submit"]:has-text("Save")').click();
 
@@ -105,6 +115,7 @@ test.describe("User Management CRUD Flow", () => {
     const toast = page.locator('[role="alert"][title="Success"]');
     await expect(toast).toBeVisible();
     await expect(toast).toContainText("User berhasil di update");
+    expect(payload.section).toBe("");
   });
 
   test("deletes user via confirmation dialog", async ({ page }) => {

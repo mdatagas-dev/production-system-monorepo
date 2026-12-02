@@ -57,6 +57,15 @@ const FormUser = ({ onSubmit, onCancel, initialData = {} }) => {
       </Select>
       <Input
         type="text"
+        label={lang === "en" ? "Section" : "Bagian"}
+        name="section"
+        placeholder={lang === "en" ? "Enter section" : "Masukkan bagian"}
+        defaultValue={initialData.section ?? ""}
+        maxLength={255}
+        fieldClassName="w-full"
+      />
+      <Input
+        type="text"
         label={lang === "en" ? "Full name" : "Nama lengkap"}
         name="fullname"
         placeholder={lang === "en" ? "Enter full name" : "Masukkan nama lengkap"}

@@ -41,9 +41,10 @@ test('account creation validates and stores full name without an email', async (
       const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', fullname: 'Operator', ...fields }) });
       assert.equal(result.status, 400);
     }
-    const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', roleuser: 'user', departement: 'IT', fullname: ' Operator Produksi ' }) });
+    const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', roleuser: 'user', departement: 'IT', fullname: ' Operator Produksi ', section: 'Support' }) });
     assert.equal(result.status, 201);
     assert.equal(saved.fullname, 'Operator Produksi');
+    assert.equal(saved.section, 'Support');
     assert.equal(saved.username, 'operator');
     assert.equal(saved.roleuser, 'user');
     assert.equal(saved.departement, 'IT');
@@ -93,8 +94,9 @@ test('editing synchronizes both passwords and preserves them when blank', async 
     const body = await response.json();
     assert.equal('password' in body.result, false);
     assert.equal('hash' in body.result, false);
-    assert.equal((await update('', { roleuser: 'superuser', departement: ' ENG ' })).status, 201);
+    assert.equal((await update('', { roleuser: 'superuser', departement: ' ENG ', section: '' })).status, 201);
     assert.equal(current.roleuser, 'superuser');
+    assert.equal(current.section, '');
     assert.equal(current.departement, 'ENG');
     assert.equal(current.password, 'NewPassword42!');
   } finally {

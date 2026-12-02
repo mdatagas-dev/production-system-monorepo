@@ -10,7 +10,9 @@ and soft-delete fields remain supported.
   remain available when editing that account so they are not silently cleared.
   Known values match without case sensitivity and use the dropdown's casing.
   Other department names do not acquire those department-specific permissions.
-- `section`: remains an optional database/API field, as in the reference backend.
+- `section`: optional text (maximum 255 characters), matching the original backend.
+  The create/edit form prefills it and allows clearing it; the user table shows
+  it as Section (English) or Bagian (Indonesian).
 - Login/session payloads keep `roleuser` separate from `depart` (the existing
   session name for `departement`). Access checks derive the effective permission
   from both fields; they must not overwrite the stored account role.

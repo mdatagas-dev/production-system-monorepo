@@ -232,6 +232,7 @@ export default function dashboardUserClient() {
       },
     },
     { key: "departement", label: lang === "en" ? "Department" : "Departemen", filterable: true },
+    { key: "section", label: lang === "en" ? "Section" : "Bagian", filterable: true },
     {
       key: "id",
       label: t("common.action", "Aksi"),
@@ -291,7 +292,7 @@ export default function dashboardUserClient() {
       />
 
       <dialog ref={createDialogRef} onClose={() => { setCreateFormKey(key => key + 1); setFormError(null); }} className="modal modal-bottom sm:modal-middle">
-        <div className="modal-box rounded-[28px] overflow-visible">
+        <div className="modal-box rounded-[28px] max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <h3 className="text-lg font-bold mb-4">{lang === "en" ? "Add User" : "Tambah User"}</h3>
           <FormUser
             key={createFormKey}
@@ -305,7 +306,7 @@ export default function dashboardUserClient() {
       </dialog>
 
       <dialog ref={editDialogRef} onClose={() => { setEditTarget(null); setFormError(null); }} className="modal modal-bottom sm:modal-middle">
-        <div className="modal-box rounded-[28px] overflow-visible">
+        <div className="modal-box rounded-[28px] max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <h3 className="text-lg font-bold mb-4">{lang === "en" ? "Edit User" : "Ubah User"}</h3>
           {editTarget && (
             <FormUser
