@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import fetchWithAuth from "@/lib/fetchWithAuth";
 import apiBaseUrl from "@/lib/urlEndPoint";
 import { LanguageProvider } from "@/context/LanguageContext";
-import { userRole } from "@/lib/userRoles.mjs";
+import { userRole, canAccessPage } from "@/lib/userRoles.mjs";
 
 export default function ClientLayout({ children }) {
   const router = useRouter();
@@ -16,11 +16,11 @@ export default function ClientLayout({ children }) {
 
   const isLoginPage = pathName === "/auth/login";
   const isDisplayPage = pathName === "/display" || pathName.startsWith("/display/");
-  const isRestrictedQcPage = userRole(user) === "qc" && !isLoginPage && pathName !== "/manage/scannings";
+  const isRestrictedPage = !!user && !canAccessPage(user, pathName);
 
   useEffect(() => {
-    if (isRestrictedQcPage) router.replace("/manage/scannings?is_rework=true");
-  }, [isRestrictedQcPage, router]);
+    if (isRestrictedPage) router.replace(userRole(user) === "qc" ? "/manage/scannings?is_rework=true" : "/dashboard");
+  }, [isRestrictedPage, router, user]);
 
   useEffect(() => {
     const handleSessionExpired = () => {
@@ -87,7 +87,7 @@ export default function ClientLayout({ children }) {
     return () => { cancelled = true; };
   }, [pathName, router, isLoginPage, isDisplayPage]);
 
-  if (isLoading || isRestrictedQcPage) {
+  if (isLoading || isRestrictedPage) {
     return null;
   }
 

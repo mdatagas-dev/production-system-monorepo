@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('new users supply their own required password', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 'admin-1', username: 'admin', roleuser: 'admin' })));
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 'admin-1', username: 'admin', roleuser: 'admin', depart: 'IT' })));
   await page.route(/\/users\?/, route => route.fulfill({ json: { data: [] } }));
   await page.goto('/studio/master/users');
   await page.getByRole('button', { name: 'Tambah' }).click();
@@ -23,7 +23,7 @@ test('new users supply their own required password', async ({ page }) => {
 
 test('editing a user prefills the stored password and preserves profile fields', async ({ page }) => {
   const id = '11111111-1111-4111-8111-111111111111';
-  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 'admin-1', roleuser: 'admin' })));
+  await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 'admin-1', roleuser: 'admin', depart: 'IT' })));
   await page.route(/\/users\?/, route => route.fulfill({ json: { data: [{ id, username: 'operator01', fullname: 'Operator Produksi', roleuser: 'user', departement: 'IT' }] } }));
   await page.route('**/users/password/*', route => route.fulfill({ json: { password: 'StoredPassword42!' } }));
   let payload;
@@ -64,7 +64,7 @@ test('editing a user prefills the stored password and preserves profile fields',
 
 for (const scenario of ['legacy', 'error']) {
   test(`editing handles ${scenario} password values`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 'admin', roleuser: 'admin' })));
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 'admin', roleuser: 'admin', depart: 'IT' })));
     await page.route(/\/users\?/, route => route.fulfill({ json: { data: [{ id: 'user-1', username: 'operator01', fullname: 'Operator', roleuser: 'user', departement: 'Warehouse' }] } }));
     await page.route('**/users/password/*', route => route.fulfill({
       status: scenario === 'error' ? 500 : 200,

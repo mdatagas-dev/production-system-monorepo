@@ -1,4 +1,4 @@
-const { userRole } = require("../../lib/user-role");
+const { accountRole, userDepartment } = require("../../lib/user-role");
 const express = require('express');
 const prisma = require('../../lib/prisma');
 
@@ -6,9 +6,8 @@ const router = express.Router();
 const fields = ['country', 'orgcode', 'batch', 'po_number', 'model', 'barcode', 'defectcode', 'itemcode', 'boardcode', 'defectreason', 'changeflag'];
 
 router.use((req, res, next) => {
-  const role = userRole(req.user);
-  if (role !== 'admin') {
-    return res.status(403).json({ error: 'Akses hanya untuk Admin' });
+  if (accountRole(req.user) !== "superuser" || userDepartment(req.user).toLowerCase() !== "qc") {
+    return res.status(403).json({ error: 'Akses hanya untuk superuser departemen QC' });
   }
   next();
 });

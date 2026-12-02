@@ -4,10 +4,10 @@ const prisma = require("../../lib/prisma");
 
 const redis = require("../config/redis");
 const { getWeightSpec, evaluateWeight, canWeigh, reject } = require("../../lib/weight-check");
-const { userRole } = require("../../lib/user-role");
+const { userRole, userDepartment } = require("../../lib/user-role");
 
 router.use((req, res, next) => {
-  if (userRole(req.user) === "qc" && (!["GET", "HEAD"].includes(req.method) || !/^\/history\/?$/.test(req.path))) {
+  if (userDepartment(req.user).toLowerCase() === "qc" && (!["GET", "HEAD"].includes(req.method) || !/^\/history\/?$/.test(req.path))) {
     return res.status(403).json({ error: "QC hanya dapat mengakses data rework" });
   }
   next();
@@ -548,7 +548,7 @@ router.get("/history", async (req, res) => {
   if (!resultRegist) {
     return res.status(404).json({ error: "Registrasi tidak ditemukan" });
   }
-  if (userRole(req.user) === "qc" && resultRegist.is_rework !== true) {
+  if (userDepartment(req.user).toLowerCase() === "qc" && resultRegist.is_rework !== true) {
     return res.status(403).json({ error: "QC hanya dapat mengakses data rework" });
   }
   const scans = resultRegist.is_rework ? prisma.rework_data : prisma.recordscan;

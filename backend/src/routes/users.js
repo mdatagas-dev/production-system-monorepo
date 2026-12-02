@@ -1,4 +1,4 @@
-const { userRole, accountRole, userDepartment, USER_ROLES } = require("../../lib/user-role");
+const { accountRole, userDepartment, USER_ROLES } = require("../../lib/user-role");
 const express = require("express");
 const router = express.Router();
 const prisma = require("../../lib/prisma");
@@ -14,6 +14,7 @@ router.get("/", async (req, res) => {
     );
   const where = {
     deleted_at: null,
+    ...(req.user && userDepartment(req.user).toLowerCase() !== "it" ? { id: req.user.id } : {}),
     ...(keyword
       ? {
           OR: [
@@ -61,8 +62,8 @@ router.get("/", async (req, res) => {
 
 router.get("/password/:id", async (req, res) => {
   res.set("Cache-Control", "no-store");
-  if (!["admin", "it"].includes(userRole(req.user))) {
-    return res.status(403).json({ error: "Akses password hanya untuk Admin atau IT" });
+  if (userDepartment(req.user).toLowerCase() !== "it") {
+    return res.status(403).json({ error: "Akses password hanya untuk departemen IT" });
   }
   try {
     const user = await prisma.users.findFirst({

@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('user table displays full name and login username in separate columns', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('lang', 'id');
-    localStorage.setItem('user', JSON.stringify({ id: 'admin-1', fullname: 'Admin Produksi', username: 'admin', roleuser: 'admin' }));
+    localStorage.setItem('user', JSON.stringify({ id: 'admin-1', fullname: 'Admin Produksi', username: 'admin', roleuser: 'admin', depart: 'IT' }));
   });
   await page.route(/\/users\?/, route => route.fulfill({
     json: {

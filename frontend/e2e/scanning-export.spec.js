@@ -10,7 +10,7 @@ const exportData = [{ model: "TAC-09CSD", order_number: "ORDER/888", sn: "SN001"
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("lang", "id");
-    localStorage.setItem("user", JSON.stringify({ fullname: "Admin", roleuser: "admin" }));
+    localStorage.setItem("user", JSON.stringify({ fullname: "Admin", roleuser: "admin", depart: "IT" }));
   });
   await page.route("**/model?*", route => route.fulfill({ json: { data: [] } }));
   await page.route("**/line", route => route.fulfill({ json: { data: [] } }));

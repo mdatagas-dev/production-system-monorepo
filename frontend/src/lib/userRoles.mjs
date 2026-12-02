@@ -25,8 +25,34 @@ export function userRole(user) {
   return "";
 }
 
-export function canAccessMenu(user, roles) {
-  const role = userRole(user);
-  if (role === "qc") return Array.isArray(roles) && roles.includes("qc");
-  return role === "admin" || roles === "all" || roles.includes(role);
+export function canAccessMenu(user, departments, requiredRole) {
+  const role = accountRole(user);
+  if (!role || (requiredRole && role !== requiredRole)) return false;
+  const department = userDepartment(user).toLowerCase();
+  if (userRole(user) === "qc") return Array.isArray(departments) && departments.includes("qc");
+  if (departments === "all") return true;
+  if (departments.includes("admin")) return role === "superuser";
+  return departments.includes(department);
+}
+
+export function canAccessPage(user, path) {
+  if (path === "/auth/login") return true;
+  if (userRole(user) === "qc") return path === "/manage/scannings";
+  if (path === "/dashboard" || path === "/system/changelogs" || path === "/display" || path.startsWith("/display/")) {
+    return canAccessMenu(user, "all");
+  }
+  const pages = [
+    ["/master/users", ["it"]],
+    ["/master/models", ["eng"]],
+    ["/master/lines", ["eng"]],
+    ["/master/bomlists", ["eng"]],
+    ["/master/uph", ["admin"]],
+    ["/system/pins", ["it"]],
+    ["/manage/scannings", ["ppc", "it", "qc"]],
+    ["/manage/repairs", ["qc"], "superuser"],
+  ];
+  const rule = pages.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`));
+  if (!rule) return canAccessMenu(user, "all");
+  if (rule[0] === "/manage/scannings" && userDepartment(user).toLowerCase() === "qc") return path === rule[0];
+  return canAccessMenu(user, rule[1], rule[2]);
 }

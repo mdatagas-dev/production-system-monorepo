@@ -65,7 +65,7 @@ test("QC can only list rework and export rework history without mutating it", as
     assert.ok(queries.every(query => !query.sql.includes('AND rgs.is_rework = TRUE')));
     queries.length = 0;
     await fetch(`${base}/registscan`, { headers: { "x-role": "superuser", "x-department": "QC" } });
-    assert.ok(queries.every(query => !query.sql.includes('AND rgs.is_rework = TRUE')), 'superuser is not restricted by department');
+    assert.ok(queries.every(query => query.sql.includes('AND rgs.is_rework = TRUE')), 'QC data remains rework-only for superusers in that department');
   } finally {
     prisma.$queryRawUnsafe = originals.query;
     prisma.registscan.findFirst = originals.find;

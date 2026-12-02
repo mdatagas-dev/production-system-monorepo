@@ -16,7 +16,7 @@ import { formatJakartaDateTime } from "@/lib/dateTime";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { useLanguage } from "@/hooks/useLanguage";
 import Toast from "@/components/alert/toast";
-import { userRole } from "@/lib/userRoles.mjs";
+import { userDepartment } from "@/lib/userRoles.mjs";
 
 export default function RegistScanClient() {
   const router = useRouter();
@@ -35,7 +35,7 @@ export default function RegistScanClient() {
 
   useEffect(() => {
     try {
-      setIsExportOnly(userRole(JSON.parse(localStorage.getItem("user"))) === "qc");
+      setIsExportOnly(userDepartment(JSON.parse(localStorage.getItem("user"))).toLowerCase() === "qc");
     } catch {
       setIsExportOnly(true);
     }

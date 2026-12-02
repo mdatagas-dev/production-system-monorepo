@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { canAccessMenu, userRole } from "@/lib/userRoles.mjs";
+import { canAccessMenu, userDepartment } from "@/lib/userRoles.mjs";
 import { usePathname } from "next/navigation";
 import apiBaseUrl from "@/lib/urlEndPoint";
 import Tooltip from "@/components/common/Tooltip";
@@ -101,7 +101,8 @@ export function Sidebar({ user, isCollapsed, onToggleCollapse }) {
           id: "repair",
           label: "Repair",
           href: "/manage/repairs",
-          roles: ["admin"],
+          roles: ["qc"],
+          role: "superuser",
         },
       ],
     },
@@ -129,7 +130,7 @@ export function Sidebar({ user, isCollapsed, onToggleCollapse }) {
   const visibleGroups = menuGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => canAccessMenu(user, item.roles)),
+      items: group.items.filter((item) => canAccessMenu(user, item.roles, item.role)),
     }))
     .filter((group) => group.items.length > 0);
 
@@ -228,7 +229,7 @@ export function Sidebar({ user, isCollapsed, onToggleCollapse }) {
                 {group.items.map((item) => {
                   const IconComponent = iconMap[item.id];
                   const showText = !isCollapsed;
-                  const labelText = userRole(user) === "qc" && item.id === "registscan"
+                  const labelText = userDepartment(user).toLowerCase() === "qc" && item.id === "registscan"
                     ? "Rework" : t(`sidebar.${item.id}`, item.label);
 
                   return (

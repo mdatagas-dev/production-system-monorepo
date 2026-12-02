@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Logo from "../../public/logogas.jpeg";
 import Link from "next/link";
-import { canAccessMenu, userRole } from "@/lib/userRoles.mjs";
+import { canAccessMenu, userDepartment } from "@/lib/userRoles.mjs";
 import { usePathname } from "next/navigation";
 import apiBaseUrl from "@/lib/urlEndPoint";
 
@@ -86,7 +86,8 @@ export default function SideBar({ user }) {
           id: "repair TCL",
           label: "Repair",
           href: "/manage/repairs",
-          roles: ["admin"],
+          roles: ["qc"],
+          role: "superuser",
         },
       ],
     },
@@ -113,7 +114,7 @@ export default function SideBar({ user }) {
   const visibleGroups = menuGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => canAccessMenu(user, item.roles)),
+      items: group.items.filter((item) => canAccessMenu(user, item.roles, item.role)),
     }))
     .filter((group) => group.items.length > 0);
 
@@ -165,7 +166,7 @@ export default function SideBar({ user }) {
                       pathName === item.href ? "bg-blue-700" : ""
                     }`}
                   >
-                    {userRole(user) === "qc" && item.id === "registscan" ? "Rework" : item.label}
+                    {userDepartment(user).toLowerCase() === "qc" && item.id === "registscan" ? "Rework" : item.label}
                   </Link>
                 </li>
               ))}

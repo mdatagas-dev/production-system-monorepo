@@ -1,46 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { userRole, canAccessMenu, accountRole, userDepartment, USER_ROLES } from '../src/lib/userRoles.mjs';
+import { userRole, canAccessMenu, canAccessPage, accountRole, userDepartment, USER_ROLES } from '../src/lib/userRoles.mjs';
 
-test('Admin can open every menu and department roles keep their own access', () => {
-  for (const role of ['Admin', 'admin', 'superuser']) {
-    assert.equal(canAccessMenu({ roleuser: role }, ['eng']), true);
-    assert.equal(canAccessMenu({ roleuser: role }, ['admin']), true);
-  }
-  for (const role of ['ENG', 'IT', 'ppc', 'QC']) {
-    assert.equal(userRole({ roleuser: role, depart: 'other' }), role.toLowerCase());
-    assert.equal(canAccessMenu({ roleuser: role }, [role.toLowerCase()]), true);
-    assert.equal(canAccessMenu({ roleuser: role }, ['admin']), false);
-  }
-  assert.equal(canAccessMenu({ roleuser: 'ENG', depart: 'QC' }, ['qc']), false);
-  assert.equal(canAccessMenu({ roleuser: 'user', depart: 'ENG' }, ['eng']), true);
-  assert.equal(canAccessMenu({ roleuser: 'unknown' }, ['it']), false);
-});
-
-
-test('account roles and departments remain separate without changing effective access', () => {
+test('roles and departments remain separate, including legacy accounts', () => {
   assert.deepEqual(USER_ROLES, ['superuser', 'user']);
   for (const department of ['ENG', 'IT', 'ppc', 'QC']) {
     const user = { roleuser: 'user', departement: department };
     assert.equal(accountRole(user), 'user');
     assert.equal(userDepartment(user), department);
     assert.equal(userRole(user), department.toLowerCase());
-    assert.equal(canAccessMenu(user, [department.toLowerCase()]), true);
-    assert.equal(canAccessMenu(user, ['admin']), false);
+    assert.equal(userRole({ roleuser: department, depart: 'other' }), department.toLowerCase());
   }
-  assert.equal(accountRole({ roleuser: 'superuser', departement: 'QC' }), 'superuser');
-  assert.equal(canAccessMenu({ roleuser: 'superuser', departement: 'QC' }, ['admin']), true);
-  assert.equal(userRole({ roleuser: 'user', departement: 'Warehouse' }), '');
-  assert.equal(userDepartment({ roleuser: 'IT', departement: 'QC' }), 'IT');
+  assert.equal(accountRole({ roleuser: 'admin' }), 'superuser');
+  assert.equal(userRole({ roleuser: 'superuser', departement: 'QC' }), 'admin');
 });
 
-
-test('QC navigation excludes general and repair menus', () => {
-  for (const user of [{ roleuser: 'QC' }, { roleuser: 'user', departement: 'QC' }]) {
-    assert.equal(canAccessMenu(user, 'all'), false);
-    assert.equal(canAccessMenu(user, ['ppc', 'it', 'qc']), true);
-    assert.equal(canAccessMenu(user, ['admin']), false);
-    assert.equal(canAccessMenu(user, ['it']), false);
+test('superusers follow their department menus and only gain UPH through their role', () => {
+  for (const roleuser of ['user', 'superuser']) {
+    for (const department of ['eng', 'it', 'ppc', 'qc']) {
+      const user = { roleuser, departement: department };
+      assert.equal(canAccessMenu(user, ['admin']), roleuser === 'superuser');
+      assert.equal(canAccessMenu(user, ['eng']), department === 'eng');
+      assert.equal(canAccessMenu(user, ['it']), department === 'it');
+      assert.equal(canAccessMenu(user, ['ppc', 'it', 'qc']), department !== 'eng');
+      assert.equal(canAccessMenu(user, ['qc'], 'superuser'), roleuser === 'superuser' && department === 'qc');
+      assert.equal(canAccessMenu(user, 'all'), roleuser === 'superuser' || department !== 'qc');
+      assert.equal(canAccessPage(user, '/master/models/create'), department === 'eng');
+      assert.equal(canAccessPage(user, '/master/users'), department === 'it');
+      assert.equal(canAccessPage(user, '/master/uph'), roleuser === 'superuser');
+      assert.equal(canAccessPage(user, '/manage/scannings/scan/test'), ['it', 'ppc'].includes(department));
+      assert.equal(canAccessPage(user, '/manage/repairs'), roleuser === 'superuser' && department === 'qc');
+    }
   }
-  assert.equal(canAccessMenu({ roleuser: 'superuser', departement: 'QC' }, 'all'), true);
+  assert.equal(canAccessMenu({ roleuser: 'unknown', depart: 'IT' }, ['it']), false);
+  assert.equal(canAccessPage({ roleuser: 'QC' }, '/dashboard'), false);
 });

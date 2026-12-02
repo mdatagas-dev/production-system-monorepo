@@ -15,13 +15,14 @@ test('stored passwords are fetched individually by account managers without cach
     return result;
   };
   const app = express();
-  app.use((req, res, next) => { req.user = { roleuser: req.get('x-role') }; next(); });
+  app.use((req, res, next) => { req.user = { roleuser: req.get('x-role'), depart: req.get('x-department') }; next(); });
   app.use('/users', users);
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
-  const read = role => fetch(`http://127.0.0.1:${server.address().port}/users/password/11111111-1111-4111-8111-111111111111`, { headers: { 'x-role': role } });
+  const read = (role, department = 'IT') => fetch(`http://127.0.0.1:${server.address().port}/users/password/11111111-1111-4111-8111-111111111111`, { headers: { 'x-role': role, 'x-department': department } });
   try {
-    for (const role of ['', 'ENG', 'QC', 'ppc']) assert.equal((await read(role)).status, 403);
+    for (const role of ['', 'ENG', 'QC', 'ppc']) assert.equal((await read(role, 'ENG')).status, 403);
+    assert.equal((await read('superuser', 'ENG')).status, 403);
     assert.equal(reads, 0);
     for (const role of ['admin', 'IT', 'superuser']) {
       const response = await read(role);

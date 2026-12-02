@@ -1,4 +1,4 @@
-const { userRole } = require("../lib/user-role");
+const { canAccessApi } = require("../lib/access");
 const redis = require("../src/config/redis");
 
 const SESSION_TTL = Number(process.env.SESSION_TTL) || 8 * 60 * 60;
@@ -27,14 +27,8 @@ const auth = async (req, res, next) => {
     }
 
     req.user = JSON.parse(data);
-    if (userRole(req.user) === "qc") {
-      const canReadRework = ["GET", "HEAD"].includes(req.method) && (
-        (req.baseUrl === "/registscan" && req.path === "/") ||
-        (req.baseUrl === "/rdps" && /^\/history\/?$/.test(req.path))
-      );
-      if (!canReadRework) {
-        return res.status(403).json({ error: "QC hanya dapat mengakses data rework" });
-      }
+    if (!canAccessApi(req.user, req.baseUrl, req.path, req.method, req.query)) {
+      return res.status(403).json({ error: "Akses tidak diizinkan untuk role dan departemen ini" });
     }
     next();
   } catch (error) {
