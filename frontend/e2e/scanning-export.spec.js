@@ -71,11 +71,17 @@ test("the old Data Scan URL redirects to Scanning", async ({ request }) => {
 });
 
 for (const user of [{ roleuser: "QC" }, { roleuser: "user", depart: "QC" }]) {
-  test(`QC has only export actions (${user.roleuser})`, async ({ page }) => {
+  test(`QC only sees rework and export actions (${user.roleuser})`, async ({ page }) => {
     await page.addInitScript(user => localStorage.setItem("user", JSON.stringify(user)), user);
-    await page.route("**/rdps/export-scan-history?*", route => route.fulfill({ json: { data: exportData } }));
-    await page.goto("/studio/manage/scannings");
-    await expect(page.getByRole("navigation").getByRole("link", { name: "Pemindaian", exact: true })).toBeVisible();
+    await page.route("**/registscan?*", route => {
+      expect(new URL(route.request().url()).searchParams.get("is_rework")).toBe("true");
+      return route.fulfill({ json: { data: [{ ...registration, is_rework: true }, { ...registration, id: "production", order_number: "PRODUCTION-ONLY" }], total: 1, totalPages: 1 } });
+    });
+    await page.route("**/rdps/history", route => route.fulfill({ json: { data: exportData } }));
+    await page.goto("/studio/manage/scannings?is_rework=false");
+    await expect(page.locator("h1")).toHaveText("Rework");
+    await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Rework"]);
+    await expect(page.getByText("PRODUCTION-ONLY", { exact: true })).toHaveCount(0);
     const row = page.getByRole("row").filter({ hasText: "ORDER/888" });
     await expect(row.getByRole("button")).toHaveCount(1);
     await expect(row.getByRole("button", { name: "Ekspor", exact: true })).toBeVisible();
@@ -83,15 +89,16 @@ for (const user of [{ roleuser: "QC" }, { roleuser: "user", depart: "QC" }]) {
     await expect(page.getByRole("link", { name: "Tambah", exact: true })).toHaveCount(0);
     const download = page.waitForEvent("download");
     await row.getByRole("button", { name: "Ekspor", exact: true }).click();
-    expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
+    expect((await download).suggestedFilename()).toContain("rework.xlsx");
   });
 }
 
-test("QC cannot open Scanning management pages by URL", async ({ page }) => {
+test("QC cannot open other modules or Scanning management pages by URL", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("user", JSON.stringify({ roleuser: "QC" })));
-  for (const path of ["create", "edit/reg-export", "reg-export", "scan/reg-export", "history/reg-export"]) {
-    await page.goto(`/studio/manage/scannings/${path}`);
-    await expect(page).toHaveURL(/\/studio\/manage\/scannings$/);
+  await page.route("**/registscan?*", route => route.fulfill({ json: { data: [{ ...registration, is_rework: true }], total: 1, totalPages: 1 } }));
+  for (const path of ["dashboard", "master/users", "master/models", "manage/repairs", "system/changelogs", "display", ...["create", "edit/reg-export", "reg-export", "scan/reg-export", "history/reg-export"].map(path => `manage/scannings/${path}`)]) {
+    await page.goto(`/studio/${path}`);
+    await expect(page).toHaveURL(/\/studio\/manage\/scannings\?is_rework=true$/);
     await expect(page.getByRole("button", { name: "Ekspor", exact: true })).toBeVisible();
   }
 });
@@ -115,7 +122,8 @@ test("rework export uses only the selected registration's history", async ({ pag
 test("export remains usable on mobile with keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem("user", JSON.stringify({ roleuser: "QC" })));
-  await page.route("**/rdps/export-scan-history?*", route => route.fulfill({ json: { data: exportData } }));
+  await page.route("**/registscan?*", route => route.fulfill({ json: { data: [{ ...registration, is_rework: true }], total: 1, totalPages: 1 } }));
+  await page.route("**/rdps/history", route => route.fulfill({ json: { data: exportData } }));
   await page.goto("/studio/manage/scannings");
   await page.getByRole("button", { name: "Tutup sidebar", exact: true }).click();
   const button = page.getByRole("button", { name: "Ekspor", exact: true });

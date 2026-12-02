@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const express = require('express');
 const router = require('../src/routes/repair');
 
-test('repair access permits QC, admins and superusers only', async () => {
+test('repair access permits admins and superusers, excluding QC', async () => {
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => {
@@ -15,8 +15,8 @@ test('repair access permits QC, admins and superusers only', async () => {
   await new Promise((resolve) => server.once('listening', resolve));
   try {
     for (const [department, role, expected] of [
-      ['QC', 'user', 400], ['IT', 'admin', 400], ['IT', 'superuser', 400],
-      ['IT', 'user', 403], ['', 'QC', 400], ['QC', 'ENG', 403], ['', 'Admin', 400], ['', '', 403],
+      ['QC', 'user', 403], ['IT', 'admin', 400], ['IT', 'superuser', 400],
+      ['IT', 'user', 403], ['', 'QC', 403], ['QC', 'ENG', 403], ['', 'Admin', 400], ['', '', 403],
     ]) {
       const response = await fetch(`http://127.0.0.1:${server.address().port}/repair`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-department': department, 'x-role': role }, body: '{}',

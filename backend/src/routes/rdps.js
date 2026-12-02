@@ -7,8 +7,8 @@ const { getWeightSpec, evaluateWeight, canWeigh, reject } = require("../../lib/w
 const { userRole } = require("../../lib/user-role");
 
 router.use((req, res, next) => {
-  if (userRole(req.user) === "qc" && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-    return res.status(403).json({ error: "QC hanya dapat mengekspor data scan" });
+  if (userRole(req.user) === "qc" && (!["GET", "HEAD"].includes(req.method) || !/^\/history\/?$/.test(req.path))) {
+    return res.status(403).json({ error: "QC hanya dapat mengakses data rework" });
   }
   next();
 });
@@ -547,6 +547,9 @@ router.get("/history", async (req, res) => {
 
   if (!resultRegist) {
     return res.status(404).json({ error: "Registrasi tidak ditemukan" });
+  }
+  if (userRole(req.user) === "qc" && resultRegist.is_rework !== true) {
+    return res.status(403).json({ error: "QC hanya dapat mengakses data rework" });
   }
   const scans = resultRegist.is_rework ? prisma.rework_data : prisma.recordscan;
   const isKeywordUuid = isUuid(keyword);

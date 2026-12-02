@@ -33,3 +33,14 @@ test('account roles and departments remain separate without changing effective a
   assert.equal(userRole({ roleuser: 'user', departement: 'Warehouse' }), '');
   assert.equal(userDepartment({ roleuser: 'IT', departement: 'QC' }), 'IT');
 });
+
+
+test('QC navigation excludes general and repair menus', () => {
+  for (const user of [{ roleuser: 'QC' }, { roleuser: 'user', departement: 'QC' }]) {
+    assert.equal(canAccessMenu(user, 'all'), false);
+    assert.equal(canAccessMenu(user, ['ppc', 'it', 'qc']), true);
+    assert.equal(canAccessMenu(user, ['admin']), false);
+    assert.equal(canAccessMenu(user, ['it']), false);
+  }
+  assert.equal(canAccessMenu({ roleuser: 'superuser', departement: 'QC' }, 'all'), true);
+});

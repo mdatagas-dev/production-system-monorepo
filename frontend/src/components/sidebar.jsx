@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Logo from "../../public/logogas.jpeg";
 import Link from "next/link";
-import { canAccessMenu } from "@/lib/userRoles.mjs";
+import { canAccessMenu, userRole } from "@/lib/userRoles.mjs";
 import { usePathname } from "next/navigation";
 import apiBaseUrl from "@/lib/urlEndPoint";
 
@@ -86,7 +86,7 @@ export default function SideBar({ user }) {
           id: "repair TCL",
           label: "Repair",
           href: "/manage/repairs",
-          roles: ["qc"],
+          roles: ["admin"],
         },
       ],
     },
@@ -165,7 +165,7 @@ export default function SideBar({ user }) {
                       pathName === item.href ? "bg-blue-700" : ""
                     }`}
                   >
-                    {item.label}
+                    {userRole(user) === "qc" && item.id === "registscan" ? "Rework" : item.label}
                   </Link>
                 </li>
               ))}

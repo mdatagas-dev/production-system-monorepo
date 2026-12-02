@@ -5,8 +5,8 @@ const prisma = require("../../lib/prisma");
 const { normalizeUnitType, trimmed } = require("../../lib/input");
 
 router.use((req, res, next) => {
-  if (userRole(req.user) === "qc" && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-    return res.status(403).json({ error: "QC hanya dapat mengekspor data scan" });
+  if (userRole(req.user) === "qc" && (!["GET", "HEAD"].includes(req.method) || req.path !== "/")) {
+    return res.status(403).json({ error: "QC hanya dapat mengakses data rework" });
   }
   next();
 });
@@ -27,7 +27,7 @@ router.get("/", async (req, res) => {
       keyword,
     );
 
-  let optionQuery = "";
+  let optionQuery = userRole(req.user) === "qc" ? " AND rgs.is_rework = TRUE" : "";
   let params = [];
   let sql = "";
   let sqlcount = "";

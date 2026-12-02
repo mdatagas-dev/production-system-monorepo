@@ -1,3 +1,4 @@
+const { userRole } = require("../lib/user-role");
 const redis = require("../src/config/redis");
 
 const SESSION_TTL = Number(process.env.SESSION_TTL) || 8 * 60 * 60;
@@ -26,6 +27,15 @@ const auth = async (req, res, next) => {
     }
 
     req.user = JSON.parse(data);
+    if (userRole(req.user) === "qc") {
+      const canReadRework = ["GET", "HEAD"].includes(req.method) && (
+        (req.baseUrl === "/registscan" && req.path === "/") ||
+        (req.baseUrl === "/rdps" && /^\/history\/?$/.test(req.path))
+      );
+      if (!canReadRework) {
+        return res.status(403).json({ error: "QC hanya dapat mengakses data rework" });
+      }
+    }
     next();
   } catch (error) {
     console.error("Session verification error:", error.message);
@@ -36,7 +46,8 @@ const auth = async (req, res, next) => {
 // TV dashboard only needs read-only production data; every other route stays
 // behind the normal session check.
 const authExceptPublicGet = (path) => (req, res, next) =>
-  req.method === "GET" && req.path === path ? next() : auth(req, res, next);
+  req.method === "GET" && req.path === path && !parseCookie(req.headers?.cookie || "", "session_id")
+    ? next() : auth(req, res, next);
 
 module.exports = auth;
 module.exports.authExceptPublicGet = authExceptPublicGet;

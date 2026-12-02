@@ -18,19 +18,17 @@ import { useLanguage } from "@/hooks/useLanguage";
 import Toast from "@/components/alert/toast";
 import { userRole } from "@/lib/userRoles.mjs";
 
-let cachedRegist = null;
-
 export default function RegistScanClient() {
   const router = useRouter();
   const { t, lang } = useLanguage();
-  const [dataRegist, setDataRegist] = useState(cachedRegist?.data || []);
+  const [dataRegist, setDataRegist] = useState([]);
   const [modelOptions, setModelOptions] = useState([]);
   const [lineOptions, setLineOptions] = useState([]);
-  const [totalItems, setTotalItems] = useState(cachedRegist?.total || 0);
-  const [totalPages, setTotalPages] = useState(cachedRegist?.totalPages || 1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
-  const [isLoading, setIsLoading] = useState(!cachedRegist);
+  const [isLoading, setIsLoading] = useState(true);
   const [isExportOnly, setIsExportOnly] = useState(null);
   const [exportingId, setExportingId] = useState(null);
   const [exportError, setExportError] = useState(null);
@@ -48,7 +46,7 @@ export default function RegistScanClient() {
   const keyword = searchParams.get("keyword") || "";
   const page = searchParams.get("page") || 1;
   const limit = searchParams.get("limit") || 10;
-  const isRework = searchParams.get("is_rework") || "";
+  const isRework = isExportOnly === true ? "true" : searchParams.get("is_rework") || "";
   const modelFilter = searchParams.get("model") || "";
   const unitTypeFilter = searchParams.get("unit_type") || "";
   const sublineFilter = searchParams.get("subline") || "";
@@ -64,6 +62,7 @@ export default function RegistScanClient() {
       subline: sublineFilter,
       ...overrides,
     };
+    if (isExportOnly) next.is_rework = "true";
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(next)) {
       if (v !== "" && v !== null && v !== undefined) qs.set(k, String(v));
@@ -72,6 +71,7 @@ export default function RegistScanClient() {
   };
 
   useEffect(() => {
+    if (isExportOnly !== false) return;
     Promise.all([
       fetchWithAuth(`${apiBaseUrl}/model?limit=999`),
       fetchWithAuth(`${apiBaseUrl}/line`),
@@ -97,14 +97,13 @@ export default function RegistScanClient() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [isExportOnly]);
 
   useEffect(() => {
+    if (isExportOnly === null) return;
     const fetchData = async () => {
       try {
-        if (!cachedRegist || keyword || page !== 1 || isRework || modelFilter || unitTypeFilter || sublineFilter) {
-          setIsLoading(true);
-        }
+        setIsLoading(true);
         const endPoint = `${apiBaseUrl}/registscan${buildUrl()}`;
 
         const result = await fetchWithAuth(endPoint);
@@ -118,10 +117,7 @@ export default function RegistScanClient() {
         }
 
         setError(null);
-        if (page === 1 && !keyword && !isRework && !modelFilter && !unitTypeFilter && !sublineFilter) {
-          cachedRegist = result;
-        }
-        setDataRegist(result.data);
+        setDataRegist(isExportOnly ? result.data.filter((row) => row.is_rework === true) : result.data);
         setTotalItems(Number(result.total) || 0);
         setTotalPages(Number(result.totalPages) || 1);
       } catch (err) {
@@ -136,7 +132,7 @@ export default function RegistScanClient() {
     };
 
     fetchData();
-  }, [keyword, limit, page, isRework, modelFilter, unitTypeFilter, sublineFilter]);
+  }, [keyword, limit, page, isRework, modelFilter, unitTypeFilter, sublineFilter, isExportOnly]);
 
   useEffect(() => {
     if (!alert) return;
@@ -162,7 +158,7 @@ export default function RegistScanClient() {
   };
 
   const exportScan = async (row) => {
-    if (exportingId !== null) return;
+    if (exportingId !== null || (isExportOnly && row.is_rework !== true)) return;
     setExportingId(row.id);
     setExportError(null);
     try {
@@ -215,7 +211,7 @@ export default function RegistScanClient() {
       key: "is_rework",
       label: "Mode",
       sortable: true,
-      filterable: true,
+      filterable: isExportOnly !== true,
       filterOptions: [
         { value: "false", label: "Production" },
         { value: "true", label: "Rework" },
@@ -322,7 +318,7 @@ export default function RegistScanClient() {
 
   return (
     <PageContainer
-      title="Scanning"
+      title={isExportOnly ? "Rework" : "Scanning"}
       actions={isExportOnly === false ? <BtnCreate url="/manage/scannings/create" /> : null}
     >
       {success && <AlertSuccess text={alert} />}

@@ -27,5 +27,6 @@ export function userRole(user) {
 
 export function canAccessMenu(user, roles) {
   const role = userRole(user);
+  if (role === "qc") return Array.isArray(roles) && roles.includes("qc");
   return role === "admin" || roles === "all" || roles.includes(role);
 }

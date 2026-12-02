@@ -16,11 +16,11 @@ export default function ClientLayout({ children }) {
 
   const isLoginPage = pathName === "/auth/login";
   const isDisplayPage = pathName === "/display" || pathName.startsWith("/display/");
-  const isRestrictedScanPage = userRole(user) === "qc" && pathName.startsWith("/manage/scannings/");
+  const isRestrictedQcPage = userRole(user) === "qc" && !isLoginPage && pathName !== "/manage/scannings";
 
   useEffect(() => {
-    if (isRestrictedScanPage) router.replace("/manage/scannings");
-  }, [isRestrictedScanPage, router]);
+    if (isRestrictedQcPage) router.replace("/manage/scannings?is_rework=true");
+  }, [isRestrictedQcPage, router]);
 
   useEffect(() => {
     const handleSessionExpired = () => {
@@ -48,7 +48,13 @@ export default function ClientLayout({ children }) {
       }
     } else {
       if (isLoginPage) {
-        router.replace("/dashboard");
+        try {
+          const destination = userRole(JSON.parse(storedUser)) === "qc"
+            ? "/manage/scannings?is_rework=true" : "/dashboard";
+          router.replace(destination);
+        } catch {
+          localStorage.removeItem("user");
+        }
       } else {
         try {
           const parsedUser = JSON.parse(storedUser);
@@ -56,7 +62,7 @@ export default function ClientLayout({ children }) {
             throw new Error("Invalid stored user");
           }
           setUser(parsedUser);
-          if (parsedUser.id && !isDisplayPage) {
+          if (parsedUser.id && !isDisplayPage && userRole(parsedUser) !== "qc") {
             fetchWithAuth(`${apiBaseUrl}/users?keyword=${encodeURIComponent(parsedUser.id)}`)
               .then((result) => {
                 const profile = result?.data?.find((item) => item.id === parsedUser.id);
@@ -81,7 +87,7 @@ export default function ClientLayout({ children }) {
     return () => { cancelled = true; };
   }, [pathName, router, isLoginPage, isDisplayPage]);
 
-  if (isLoading || isRestrictedScanPage) {
+  if (isLoading || isRestrictedQcPage) {
     return null;
   }
 

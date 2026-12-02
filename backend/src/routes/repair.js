@@ -7,8 +7,8 @@ const fields = ['country', 'orgcode', 'batch', 'po_number', 'model', 'barcode', 
 
 router.use((req, res, next) => {
   const role = userRole(req.user);
-  if (!['qc', 'admin'].includes(role)) {
-    return res.status(403).json({ error: 'Akses hanya untuk QC atau Admin' });
+  if (role !== 'admin') {
+    return res.status(403).json({ error: 'Akses hanya untuk Admin' });
   }
   next();
 });
