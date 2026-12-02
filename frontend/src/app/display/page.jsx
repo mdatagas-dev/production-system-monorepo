@@ -4,6 +4,7 @@ import apiBaseUrl from "@/lib/urlEndPoint";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Inter } from "next/font/google";
 import BrandLogo from "@/components/common/BrandLogo";
 import {
   Clock,
@@ -18,6 +19,8 @@ import {
   AlertTriangle,
   XCircle,
 } from "lucide-react";
+
+const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 const POLL_MS = 15_000;
 const SHIFT_SLOTS = Array.from({ length: 24 }, (_, hour) => ({
@@ -264,7 +267,7 @@ function LinePicker({ error, lines }) {
                     </div>
 
                     <div className="my-3">
-                      <div className="text-4xl font-extrabold text-primary font-mono tracking-tight tabular-nums">
+                      <div className={`${inter.className} text-4xl font-extrabold text-primary tracking-tight tabular-nums`}>
                         {item.total}
                         <span className="text-sm font-normal text-on-surface-variant ml-2">
                           unit shift
@@ -274,7 +277,7 @@ function LinePicker({ error, lines }) {
                   </div>
 
                   <div className="pt-3 border-t border-outline-variant flex items-center justify-between text-base text-on-surface-variant">
-                    <span>Target: {item.target || "—"}/jam</span>
+                    <span className={inter.className}>Target: {item.target || "—"}/jam</span>
                     <span className="font-semibold text-primary group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-1">
                       Monitor →
                     </span>
@@ -554,7 +557,7 @@ export default function DisplayPage() {
                 <span className="font-bold uppercase tracking-wide font-mono text-lg">
                   {model.model || "—"}
                 </span>
-                <span className="text-sm opacity-80">
+                <span className={`${inter.className} text-sm opacity-80`}>
                   Target: {model.target || "—"}/jam
                 </span>
               </div>
@@ -582,7 +585,7 @@ export default function DisplayPage() {
             <div className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
               Target UPH
             </div>
-            <div className="text-2xl font-extrabold font-mono tracking-tight text-on-surface tabular-nums">
+            <div className={`${inter.className} text-2xl font-extrabold tracking-tight text-on-surface tabular-nums`}>
               {state.currentTarget || "—"}
               <span className="text-xs font-normal text-on-surface-variant ml-1">unit/jam</span>
             </div>
@@ -598,7 +601,7 @@ export default function DisplayPage() {
             <div className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
               Output Jam Ini
             </div>
-            <div className="text-2xl font-extrabold font-mono tracking-tight text-primary tabular-nums">
+            <div className={`${inter.className} text-2xl font-extrabold tracking-tight text-primary tabular-nums`}>
               {currentHourlyOutput}
               <span className="text-xs font-normal text-on-surface-variant ml-1">unit</span>
             </div>
@@ -611,10 +614,10 @@ export default function DisplayPage() {
             <Layers className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+            <div className={`${inter.className} text-[10px] font-bold uppercase tracking-wider text-on-surface-variant`}>
               Total {state.currentShift}
             </div>
-            <div className="text-2xl font-extrabold font-mono tracking-tight text-on-surface tabular-nums">
+            <div className={`${inter.className} text-2xl font-extrabold tracking-tight text-on-surface tabular-nums`}>
               {state.shiftTotalOutput}
               <span className="text-xs font-normal text-on-surface-variant ml-1">unit</span>
             </div>
@@ -764,13 +767,13 @@ export default function DisplayPage() {
                     </td>
 
                     {/* Target UPH */}
-                    <td className="py-3 px-4 text-center font-mono text-lg font-bold text-on-surface-variant tabular-nums">
+                    <td className={`${inter.className} py-3 px-4 text-center text-lg font-bold text-on-surface-variant tabular-nums`}>
                       {row.targetUPH ?? "—"}
                     </td>
 
                     {/* Result UPH */}
                     <td
-                      className={`py-3 px-4 text-center font-mono text-xl font-extrabold tabular-nums ${rateColorClass}`}
+                      className={`${inter.className} py-3 px-4 text-center text-xl font-extrabold tabular-nums ${rateColorClass}`}
                     >
                       {row.resultUPH !== null ? row.resultUPH : "—"}
                     </td>
@@ -805,7 +808,7 @@ export default function DisplayPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="px-2.5 py-1 rounded-lg bg-surface border border-outline-variant font-semibold text-on-surface">
+            <div className={`${inter.className} px-2.5 py-1 rounded-lg bg-surface border border-outline-variant font-semibold text-on-surface`}>
               Shift: {state.shiftTotalOutput} unit · Model aktif: {state.totalOutput}
             </div>
 
