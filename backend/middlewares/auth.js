@@ -1,4 +1,3 @@
-const { userRole } = require("../lib/user-role");
 const redis = require("../src/config/redis");
 
 const SESSION_TTL = Number(process.env.SESSION_TTL) || 8 * 60 * 60;
@@ -27,7 +26,6 @@ const auth = async (req, res, next) => {
     }
 
     req.user = JSON.parse(data);
-    req.user.roleuser = userRole(req.user);
     next();
   } catch (error) {
     console.error("Session verification error:", error.message);

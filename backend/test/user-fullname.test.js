@@ -23,18 +23,30 @@ test('account creation validates and stores full name without an email', async (
   const url = `http://127.0.0.1:${server.address().port}/users/regist`;
   try {
     for (const fullname of [undefined, '', ' ', 'a'.repeat(256)]) {
-      const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', roleuser: 'IT', fullname }) });
+      const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', roleuser: 'user', departement: 'IT', fullname }) });
       assert.equal(result.status, 400);
     }
     for (const password of [undefined, null, '', ' ', 123]) {
-      const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password, roleuser: 'IT', fullname: 'Operator' }) });
+      const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password, roleuser: 'user', departement: 'IT', fullname: 'Operator' }) });
       assert.equal(result.status, 400);
       assert.equal((await result.json()).error, 'Password wajib diisi');
     }
-    const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', roleuser: 'IT', fullname: ' Operator Produksi ' }) });
+    for (const fields of [
+      { roleuser: 'IT', departement: 'IT' },
+      { roleuser: 'user', departement: '' },
+      { roleuser: 'user', departement: ' ' },
+      { roleuser: 'user', departement: undefined },
+      { roleuser: 'user', departement: 'a'.repeat(256) },
+    ]) {
+      const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', fullname: 'Operator', ...fields }) });
+      assert.equal(result.status, 400);
+    }
+    const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'operator', password: 'test-password', roleuser: 'user', departement: 'IT', fullname: ' Operator Produksi ' }) });
     assert.equal(result.status, 201);
     assert.equal(saved.fullname, 'Operator Produksi');
     assert.equal(saved.username, 'operator');
+    assert.equal(saved.roleuser, 'user');
+    assert.equal(saved.departement, 'IT');
     assert.equal(await bcrypt.compare('test-password', saved.hash), true);
     assert.equal(saved.password, 'test-password');
     assert.equal('email' in saved, false);
@@ -62,9 +74,9 @@ test('editing synchronizes both passwords and preserves them when blank', async 
   app.use('/users', users);
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
-  const update = password => fetch(`http://127.0.0.1:${server.address().port}/users/update/11111111-1111-4111-8111-111111111111`, {
+  const update = (password, fields = {}) => fetch(`http://127.0.0.1:${server.address().port}/users/update/11111111-1111-4111-8111-111111111111`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'operator', fullname: 'Operator', roleuser: 'IT', password }),
+    body: JSON.stringify({ username: 'operator', fullname: 'Operator', roleuser: 'user', departement: 'IT', password, ...fields }),
   });
   try {
     for (const password of [undefined, '', ' ']) {
@@ -75,10 +87,16 @@ test('editing synchronizes both passwords and preserves them when blank', async 
     const response = await update('NewPassword42!');
     assert.equal(response.status, 201);
     assert.equal(current.password, 'NewPassword42!');
+    assert.equal(current.roleuser, 'user');
+    assert.equal(current.departement, 'IT');
     assert.equal(await bcrypt.compare('NewPassword42!', current.hash), true);
     const body = await response.json();
     assert.equal('password' in body.result, false);
     assert.equal('hash' in body.result, false);
+    assert.equal((await update('', { roleuser: 'superuser', departement: ' ENG ' })).status, 201);
+    assert.equal(current.roleuser, 'superuser');
+    assert.equal(current.departement, 'ENG');
+    assert.equal(current.password, 'NewPassword42!');
   } finally {
     prisma.users.findFirst = originalFind;
     prisma.users.findUnique = originalUnique;

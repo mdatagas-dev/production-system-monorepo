@@ -1,4 +1,4 @@
-const { userRole } = require("../../lib/user-role");
+const { accountRole, userDepartment } = require("../../lib/user-role");
 const express = require("express");
 const router = express.Router();
 const prisma = require("../../lib/prisma");
@@ -79,8 +79,8 @@ router.post("/login", async (req, res) => {
       id: findUser.id,
       username: findUser.username,
       fullname: findUser.fullname,
-      roleuser: userRole(findUser),
-      depart: findUser.departement,
+      roleuser: accountRole(findUser),
+      depart: userDepartment(findUser),
       section: findUser.section,
     };
 

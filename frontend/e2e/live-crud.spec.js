@@ -187,7 +187,8 @@ test.describe.serial("Live Local Backend CRUD Integration", () => {
 
     const roleCombobox = createModal.getByRole("combobox", { name: "Peran Pengguna" });
     await roleCombobox.click();
-    await page.getByRole("option", { name: "IT", exact: true }).click();
+    await page.getByRole("option", { name: "User", exact: true }).click();
+    await createModal.locator('select[name="departement"]').selectOption("IT");
 
     await createModal.locator('input[name="fullname"]').fill("Operator Live Test");
     await createModal.locator('input[name="password"]').fill("CustomPassword42!");

@@ -7,7 +7,7 @@ test('user table displays full name and login username in separate columns', asy
   });
   await page.route(/\/users\?/, route => route.fulfill({
     json: {
-      data: [{ id: 'account-1', fullname: 'Operator Produksi', username: 'operator01', roleuser: 'IT' }],
+      data: [{ id: 'account-1', fullname: 'Operator Produksi', username: 'operator01', roleuser: 'user', departement: 'IT' }],
       total: 1, currentPages: 1, totalPages: 1,
     },
   }));
@@ -18,4 +18,7 @@ test('user table displays full name and login username in separate columns', asy
   await expect(row.getByRole('cell', { name: 'Operator Produksi', exact: true })).toBeVisible();
   await expect(row.getByRole('cell', { name: 'operator01', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Email', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Departemen', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'User', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'IT', exact: true })).toBeVisible();
 });

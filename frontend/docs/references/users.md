@@ -1,0 +1,27 @@
+# User Role and Department Contract
+
+The user model keeps `roleuser` and `departement` as independent strings, matching
+`be-production-v2-ori/prisma/schema.prisma`. Existing `fullname`, password, audit,
+and soft-delete fields remain supported.
+
+- `roleuser`: `superuser` or `user`.
+- `departement`: required, trimmed text, maximum 255 characters. The form uses a
+  dropdown with ENG, IT, ppc, and QC. Existing department values outside this list
+  remain available when editing that account so they are not silently cleared.
+  Known values match without case sensitivity and use the dropdown's casing.
+  Other department names do not acquire those department-specific permissions.
+- `section`: remains an optional database/API field, as in the reference backend.
+- Login/session payloads keep `roleuser` separate from `depart` (the existing
+  session name for `departement`). Access checks derive the effective permission
+  from both fields; they must not overwrite the stored account role.
+- Superuser retains full administrative access. Old `admin` aliases and old
+  department-valued roles remain readable for existing sessions.
+- Create/update requests require the two separate values. Department names are
+  no longer accepted as `roleuser` values.
+
+Deploy frontend and backend together. Apply Prisma migration
+`20261202010000_separate_user_role_department` with `npx prisma migrate deploy`
+from `backend`. It converts old department-valued roles into `user`, storing the
+old effective role in `departement`; if those accounts have a conflicting old
+department, the effective role takes precedence to preserve their access.
+`admin` is normalized to `superuser`. No password or hash is modified.

@@ -9,8 +9,11 @@ migration history is not imported into the new application.
 - Preserve IDs, password hashes, production timestamps, NULLs, and shared columns.
 - Leave new audit columns NULL for historical rows. Populate `users.fullname`
   from the trimmed username, lowercasing it and capitalizing each word's first letter.
-- Map `superuser` to `admin`, retain recognized department roles, and map legacy
-  `user` accounts through `departement`. Preserve the department column itself.
+- Store `roleuser` separately as `superuser` or `user`, matching the original
+  backend contract. Map `admin` to `superuser`. Convert department-valued roles
+  (`ENG`, `IT`, `ppc`, `QC`) to `user` and place their previous effective role in
+  `departement`; this takes precedence over an unrelated old department value.
+  Existing `user` accounts keep their department and its effective access.
 - Skip only username `test` with role `user` and department `test`, and abort if
   this account has registrations. Reject any other unrecognized role.
 - Omit `registscan.use_scale`; the new application follows the model setting.

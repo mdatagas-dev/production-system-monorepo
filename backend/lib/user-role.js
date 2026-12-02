@@ -1,16 +1,28 @@
-const USER_ROLES = ["admin", "ENG", "IT", "ppc", "QC"];
+const USER_ROLES = ["superuser", "user"];
+const DEPARTMENT_ROLES = ["eng", "it", "ppc", "qc"];
+
+function accountRole(user) {
+  const role = String(user?.roleuser || "").trim().toLowerCase();
+  if (["admin", "superuser"].includes(role)) return "superuser";
+  if (role === "user" || DEPARTMENT_ROLES.includes(role)) return "user";
+  return "";
+}
+
+function userDepartment(user) {
+  const role = String(user?.roleuser || "").trim().toLowerCase();
+  // Department-valued roles retain their effective access until migrated.
+  if (DEPARTMENT_ROLES.includes(role)) return role === "ppc" ? "ppc" : role.toUpperCase();
+  return String(user?.departement ?? user?.depart ?? "").trim();
+}
 
 function userRole(user) {
-  const role = String(user?.roleuser || "").trim().toLowerCase();
-  if (["admin", "superuser"].includes(role)) return "admin";
-  if (["eng", "it", "ppc", "qc"].includes(role)) return role;
-  // Preserve access for accounts created before department-based roles.
+  const role = accountRole(user);
+  if (role === "superuser") return "admin";
   if (role === "user") {
-    const legacyRole = String(user?.depart ?? user?.departement ?? "").trim().toLowerCase();
-    return ["eng", "it", "ppc", "qc"].includes(legacyRole) ? legacyRole : "";
+    const department = userDepartment(user).toLowerCase();
+    return DEPARTMENT_ROLES.includes(department) ? department : "";
   }
   return "";
 }
 
-
-module.exports = { userRole, USER_ROLES };
+module.exports = { userRole, accountRole, userDepartment, USER_ROLES };

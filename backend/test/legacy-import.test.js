@@ -10,9 +10,11 @@ test("legacy user roles use department only for legacy user accounts", () => {
     { id: "4", username: "test", roleuser: "user", departement: "test" },
   ];
   const migrated = prepareUsers(rows, []);
-  assert.deepEqual(migrated.map((row) => row.roleuser), ["admin", "ppc", "eng"]);
+  assert.deepEqual(migrated.map((row) => row.roleuser), ["superuser", "user", "user"]);
   assert.equal(migrated[0].hash, "unchanged");
   assert.equal(migrated[0].departement, "IT");
+  assert.equal(migrated[1].departement, "ppc");
+  assert.equal(migrated[2].departement, "ENG");
   assert.equal(migrated[0].fullname, "Administrator");
   assert.equal(rows[0].roleuser, "superuser");
   assert.throws(() => prepareUsers(rows, [{ userid: "4" }]), /has registrations/);

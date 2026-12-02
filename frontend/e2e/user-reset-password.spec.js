@@ -5,7 +5,7 @@ for (const lang of ['id', 'en']) {
     await page.addInitScript((language) => localStorage.setItem('lang', language), lang);
     await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 'admin', roleuser: 'admin' })));
     await page.route(/\/users\?/, route => route.fulfill({ json: {
-      data: [{ id: '11111111-1111-4111-8111-111111111111', fullname: 'Operator Produksi', username: 'operator01', roleuser: 'IT' }], total: 1, totalPages: 1,
+      data: [{ id: '11111111-1111-4111-8111-111111111111', fullname: 'Operator Produksi', username: 'operator01', roleuser: 'user', departement: 'IT' }], total: 1, totalPages: 1,
     } }));
     await page.route('**/users/password/*', route => route.fulfill({ json: { password: null } }));
     await page.goto('/studio/master/users');

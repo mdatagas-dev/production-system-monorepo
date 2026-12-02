@@ -1,5 +1,5 @@
 "use client";
-import { userRole } from "@/lib/userRoles.mjs";
+import { accountRole } from "@/lib/userRoles.mjs";
 import { Trash2, X } from "lucide-react";
 import BtnCreate from "@/components/btn/btnCreate";
 import BtnDelete from "@/components/btn/btnDelete";
@@ -227,10 +227,11 @@ export default function dashboardUserClient() {
       label: t("common.roleUser", "Peran Pengguna"),
       filterable: true,
       render: (value, row) => {
-        const role = userRole(row || { roleuser: value });
-        return role ? <span className={badgeClass(role)}>{role === "admin" ? "Admin" : role.toUpperCase()}</span> : "-";
+        const role = accountRole(row || { roleuser: value });
+        return role ? <span className={badgeClass(role)}>{role === "superuser" ? "Superuser" : "User"}</span> : "-";
       },
     },
+    { key: "departement", label: lang === "en" ? "Department" : "Departemen", filterable: true },
     {
       key: "id",
       label: t("common.action", "Aksi"),

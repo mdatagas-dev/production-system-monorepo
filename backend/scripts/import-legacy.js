@@ -1,6 +1,6 @@
 const { Client } = require("pg");
 const { randomUUID } = require("node:crypto");
-const { userRole } = require("../lib/user-role");
+const { userRole, accountRole, userDepartment } = require("../lib/user-role");
 
 const TABLES = ["users", "line", "model", "uph", "bomlist", "registscan", "recordscan", "rework_data", "pin"];
 const quote = (name) => '"' + name.replaceAll('"', '""') + '"';
@@ -43,7 +43,7 @@ function prepareUsers(rows, registrations) {
     if (!roleuser) throw new Error(`Unmapped role for user ID ${row.id}`);
     const fullname = row.username.trim().toLowerCase().replace(/(^|\s)(\p{L})/gu,
       (_, prefix, letter) => prefix + letter.toUpperCase());
-    return { ...row, roleuser, fullname };
+    return { ...row, roleuser: accountRole(row), departement: userDepartment(row), fullname };
   });
 }
 

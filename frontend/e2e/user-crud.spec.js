@@ -9,7 +9,7 @@ test.describe("User Management CRUD Flow", () => {
         id: "user-1",
         username: "operator01",
         fullname: "Operator Satu",
-        roleuser: "IT",
+        roleuser: "user", departement: "IT",
       },
     ],
   };
@@ -59,7 +59,14 @@ test.describe("User Management CRUD Flow", () => {
     await expect(page).toHaveURL(/\/master\/users$/);
 
     await modal.locator('input[name="username"]').fill("newuser");
-    await modal.locator('select[name="roleuser"]').selectOption("IT");
+    await modal.locator('select[name="roleuser"]').selectOption("user");
+    const departmentSelect = modal.getByRole("combobox", { name: "Department", exact: true });
+    await departmentSelect.click();
+    await expect(modal.getByRole("option", { name: "ENG", exact: true })).toBeVisible();
+    await expect(modal.getByRole("option", { name: "ppc", exact: true })).toBeVisible();
+    await expect(modal.getByRole("option", { name: "QC", exact: true })).toBeVisible();
+    await modal.getByRole("option", { name: "IT", exact: true }).click();
+    await expect(modal.locator('select[name="departement"]')).toHaveValue("IT");
     await modal.locator('input[name="fullname"]').fill("Operator Baru");
     await modal.locator('input[name="password"]').fill("CustomPassword42!");
 

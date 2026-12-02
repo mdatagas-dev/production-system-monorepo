@@ -1,4 +1,4 @@
-const { userRole } = require("../../lib/user-role");
+const { userRole, accountRole, userDepartment, USER_ROLES } = require("../../lib/user-role");
 const express = require("express");
 const router = express.Router();
 const prisma = require("../../lib/prisma");
@@ -41,7 +41,8 @@ router.get("/", async (req, res) => {
 
     const resultIndex = result.map((item, index) => ({
       ...item,
-      roleuser: userRole(item),
+      roleuser: accountRole(item),
+      departement: userDepartment(item),
       index: skip + index + 1,
     }));
 
@@ -84,8 +85,12 @@ router.put("/update/:id", async (req, res) => {
     return res.status(400).json({ error: "Nama lengkap wajib diisi (maksimal 255 karakter)" });
   }
 
-  if (!userRole({ roleuser, departement })) {
+  if (!USER_ROLES.includes(roleuser)) {
     return res.status(400).json({ error: "Role tidak valid" });
+  }
+
+  if (typeof departement !== "string" || !departement.trim() || departement.trim().length > 255) {
+    return res.status(400).json({ error: "Departemen wajib diisi (maksimal 255 karakter)" });
   }
 
   try {
@@ -111,9 +116,9 @@ router.put("/update/:id", async (req, res) => {
       where: { id: id },
       data: {
         username,
-        departement: departement ?? "",
+        departement: departement.trim(),
         section,
-        roleuser: userRole({ roleuser, departement }),
+        roleuser,
         fullname: fullname.trim(),
         password: password && password.trim() !== "" ? password : currentUser?.password,
         hash:
@@ -143,12 +148,16 @@ router.post("/regist", async (req, res) => {
     return res.status(400).json({ error: "Nama lengkap wajib diisi (maksimal 255 karakter)" });
   }
 
-  if (!userRole({ roleuser, departement })) {
+  if (!USER_ROLES.includes(roleuser)) {
     return res.status(400).json({ error: "Role tidak valid" });
   }
 
   if (typeof password !== "string" || !password.trim()) {
     return res.status(400).json({ error: "Password wajib diisi" });
+  }
+
+  if (typeof departement !== "string" || !departement.trim() || departement.trim().length > 255) {
+    return res.status(400).json({ error: "Departemen wajib diisi (maksimal 255 karakter)" });
   }
 
   try {
@@ -172,8 +181,8 @@ router.post("/regist", async (req, res) => {
         hash: hashedPassword,
         password,
         fullname: fullname.trim(),
-        roleuser: userRole({ roleuser, departement }),
-        departement: departement ?? "",
+        roleuser,
+        departement: departement.trim(),
         section,
       },
       omit: {

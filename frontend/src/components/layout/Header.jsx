@@ -1,5 +1,5 @@
 "use client";
-import { userRole } from "@/lib/userRoles.mjs";
+import { accountRole, userDepartment } from "@/lib/userRoles.mjs";
 import { useState, useEffect } from "react";
 import { Menu, X, Sun, Moon } from "lucide-react";
 import apiBaseUrl from "@/lib/urlEndPoint";
@@ -11,6 +11,8 @@ export function Header({ user, onMenuToggle, isMobileSidebarOpen }) {
   const [theme, setTheme] = useState("light");
   const [isMounted, setIsMounted] = useState(false);
   const { t } = useLanguage();
+  const roleLabel = accountRole(user) === "superuser" ? "Superuser" : accountRole(user) === "user" ? "User" : "";
+  const userDetails = [roleLabel, userDepartment(user)].filter(Boolean).join(" · ");
 
   useEffect(() => {
     setIsMounted(true);
@@ -75,7 +77,7 @@ export function Header({ user, onMenuToggle, isMobileSidebarOpen }) {
           <div className="flex items-center gap-4 ml-1">
             <div className="hidden sm:flex flex-col text-right">
               <span className="text-sm font-medium text-on-surface">{user.fullname || "Pengguna"}</span>
-              <span className="text-xs text-on-surface-variant">{userRole(user)}</span>
+              <span className="text-xs text-on-surface-variant">{userDetails}</span>
             </div>
             <div className="relative">
               <button
@@ -95,7 +97,7 @@ export function Header({ user, onMenuToggle, isMobileSidebarOpen }) {
                 >
                   <div className="px-4 py-2">
                     <p className="text-sm font-medium text-on-surface">{user.fullname || "Pengguna"}</p>
-                    <p className="text-xs text-on-surface-variant">{userRole(user)}</p>
+                    <p className="text-xs text-on-surface-variant">{userDetails}</p>
                   </div>
                   <button
                     role="menuitem"

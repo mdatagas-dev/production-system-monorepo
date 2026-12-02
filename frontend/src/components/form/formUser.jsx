@@ -1,15 +1,22 @@
 "use client";
 
-import { USER_ROLES, userRole } from "@/lib/userRoles.mjs";
+import { USER_ROLES, accountRole, userDepartment } from "@/lib/userRoles.mjs";
 import { Check, X } from "lucide-react";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import Select from "@/components/common/Select";
 import { useLanguage } from "@/hooks/useLanguage";
 
+const DEPARTMENTS = ["ENG", "IT", "ppc", "QC"];
+
 const FormUser = ({ onSubmit, onCancel, initialData = {} }) => {
   const { lang, t } = useLanguage();
-  const initialRole = USER_ROLES.find((role) => role.toLowerCase() === userRole(initialData)) || "";
+  const storedDepartment = userDepartment(initialData);
+  const initialDepartment = DEPARTMENTS.find((department) => department.toLowerCase() === storedDepartment.toLowerCase()) ?? storedDepartment;
+  const departmentOptions = initialDepartment && !DEPARTMENTS.includes(initialDepartment)
+    ? [...DEPARTMENTS, initialDepartment]
+    : DEPARTMENTS;
+  const initialRole = USER_ROLES.find((role) => role === accountRole(initialData)) || "";
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
@@ -32,8 +39,20 @@ const FormUser = ({ onSubmit, onCancel, initialData = {} }) => {
       >
         {USER_ROLES.map((role) => (
           <option key={role} value={role}>
-            {role === "admin" ? "Admin" : role}
+            {role === "superuser" ? "Superuser" : "User"}
           </option>
+        ))}
+      </Select>
+      <Select
+        label={lang === "en" ? "Department" : "Departemen"}
+        name="departement"
+        placeholder={lang === "en" ? "Select department" : "Pilih departemen"}
+        defaultValue={initialDepartment}
+        required
+        fieldClassName="w-full"
+      >
+        {departmentOptions.map((department) => (
+          <option key={department} value={department}>{department}</option>
         ))}
       </Select>
       <Input
