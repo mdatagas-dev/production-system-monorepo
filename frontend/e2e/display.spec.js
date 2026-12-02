@@ -1,5 +1,27 @@
 import { test, expect } from '@playwright/test';
 
+test('display cards use the available width for each line group', async ({ page }) => {
+  await page.route(url => ['/line', '/api/line', '/studio/api/line'].includes(url.pathname), route => route.fulfill({ json: { data: [
+    { id: 'idu-1', line: 'LINE IDU 1', display: true },
+    { id: 'idu-2', line: 'LINE IDU 2', display: true },
+    { id: 'odu-1', line: 'LINE ODU 1', display: true },
+    ...[1, 2, 3].map(id => ({ id: `wm-${id}`, line: `LINE WM ${id}`, display: true })),
+  ] } }));
+  await page.route('**/rdps/dashboard?*', route => route.fulfill({ json: { data: [], subline: [] } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/display');
+  for (const [group, count] of [['IDU', 2], ['ODU', 1], ['WM', 3]]) {
+    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: group, exact: true }) });
+    await expect(section.getByRole('link')).toHaveCount(count);
+    const grid = section.locator('.grid');
+    await expect.poll(() => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(count);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const grid of await page.locator('section .grid').all()) {
+    await expect.poll(() => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(1);
+  }
+});
+
 test('public display loads production lines and opens the selected monitor', async ({ page }) => {
   await page.route('**/master/line', route => route.fulfill({ status: 404, json: { error: 'Not Found' } }));
   await page.route(url => ['/line', '/api/line', '/studio/api/line'].includes(url.pathname), route => route.fulfill({ json: { data: [

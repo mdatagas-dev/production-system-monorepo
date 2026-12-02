@@ -236,7 +236,13 @@ function LinePicker({ error, lines }) {
             {lineGroups.filter((group) => group.lines.length).map((group) => (
               <section key={group.title}>
                 <h2 className="mb-4 text-2xl font-extrabold tracking-wide text-on-surface">{group.title}</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className={`grid grid-cols-1 gap-4 ${
+                  group.lines.length === 1
+                    ? ""
+                    : group.lines.length === 2
+                      ? "sm:grid-cols-2"
+                      : "sm:grid-cols-2 lg:grid-cols-3"
+                }`}>
             {group.lines.map((item) => {
               const isLive = Boolean(item.total);
               return (
