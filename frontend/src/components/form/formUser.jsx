@@ -50,6 +50,7 @@ const FormUser = ({ onSubmit, onCancel, initialData = {} }) => {
         label="Password"
         name="password"
         placeholder={lang === "en" ? "Enter password" : "Masukkan password"}
+        defaultValue={initialData.password ?? ""}
         autoComplete="new-password"
         required={!initialData.id}
         hint={initialData.id ? (lang === "en" ? "Leave blank to keep the current password" : "Kosongkan jika tidak ingin mengubah password") : undefined}

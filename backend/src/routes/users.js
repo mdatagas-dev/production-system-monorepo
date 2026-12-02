@@ -35,6 +35,7 @@ router.get("/", async (req, res) => {
       orderBy: { created_at: "desc" },
       omit: {
         hash: true,
+        password: true,
       },
     });
 
@@ -54,6 +55,23 @@ router.get("/", async (req, res) => {
   } catch (error) {
     // console.error(error);
     res.status(500).json({ error: "Server Internal Error" });
+  }
+});
+
+router.get("/password/:id", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!["admin", "it"].includes(userRole(req.user))) {
+    return res.status(403).json({ error: "Akses password hanya untuk Admin atau IT" });
+  }
+  try {
+    const user = await prisma.users.findFirst({
+      where: { id: req.params.id, deleted_at: null },
+      select: { password: true },
+    });
+    if (!user) return res.status(404).json({ error: "Akun tidak ditemukan" });
+    return res.json({ password: user.password });
+  } catch {
+    return res.status(500).json({ error: "Gagal memuat password" });
   }
 });
 
@@ -97,6 +115,7 @@ router.put("/update/:id", async (req, res) => {
         section,
         roleuser: userRole({ roleuser, departement }),
         fullname: fullname.trim(),
+        password: password && password.trim() !== "" ? password : currentUser?.password,
         hash:
           password && password.trim() !== ""
             ? await bcrypt.hash(password, 10)
@@ -104,6 +123,7 @@ router.put("/update/:id", async (req, res) => {
       },
       omit: {
         hash: true,
+        password: true,
       },
     });
 
@@ -150,6 +170,7 @@ router.post("/regist", async (req, res) => {
       data: {
         username,
         hash: hashedPassword,
+        password,
         fullname: fullname.trim(),
         roleuser: userRole({ roleuser, departement }),
         departement: departement ?? "",
@@ -157,32 +178,13 @@ router.post("/regist", async (req, res) => {
       },
       omit: {
         hash: true,
+        password: true,
       },
     });
     res.status(201).json({ message: "Registration successful", user: newUser });
   } catch (error) {
     // console.error(error);
     res.status(500).json({ error: "a registration error occurred" });
-  }
-});
-
-router.post("/reset-password/:id", async (req, res) => {
-  if (!["admin", "it"].includes(userRole(req.user))) {
-    return res.status(403).json({ error: "Akses reset password hanya untuk Admin atau IT" });
-  }
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) {
-    return res.status(400).json({ error: "ID akun tidak valid" });
-  }
-  try {
-    await prisma.users.update({
-      where: { id: req.params.id, deleted_at: null },
-      data: { hash: await bcrypt.hash("Minimal8@", 10) },
-      select: { id: true },
-    });
-    return res.json({ message: "Password berhasil direset" });
-  } catch (error) {
-    if (error.code === "P2025") return res.status(404).json({ error: "Akun tidak ditemukan" });
-    return res.status(500).json({ error: "Gagal mereset password" });
   }
 });
 
@@ -194,6 +196,7 @@ router.delete("/delete/:id", async (req, res) => {
       data: { deleted_at: new Date() },
       omit: {
         hash: true,
+        password: true,
       },
     });
     res.status(200).json({ message: "delete successful", result });

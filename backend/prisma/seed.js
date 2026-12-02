@@ -141,6 +141,7 @@ async function main() {
     data: {
       username,
       hash: await bcrypt.hash(password, 10),
+      password,
       email: (process.env.SEED_ADMIN_EMAIL || "").trim() || null,
       roleuser: "superuser",
       departement: (process.env.SEED_ADMIN_DEPARTEMENT || "IT").trim(),

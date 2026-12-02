@@ -15,6 +15,7 @@ test.describe("User Management CRUD Flow", () => {
   };
 
   test.beforeEach(async ({ page }) => {
+    await page.route("**/users/password/*", route => route.fulfill({ json: { password: null } }));
     await page.addInitScript(() => localStorage.setItem("lang", "en"));
     await page.addInitScript(() => {
       localStorage.setItem(

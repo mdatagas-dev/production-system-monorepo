@@ -21,10 +21,11 @@ test('new users supply their own required password', async ({ page }) => {
   expect(password).toBe('CustomPassword42!');
 });
 
-test('editing a user leaves password optional and preserves profile fields', async ({ page }) => {
+test('editing a user prefills the stored password and preserves profile fields', async ({ page }) => {
   const id = '11111111-1111-4111-8111-111111111111';
   await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 'admin-1', roleuser: 'admin' })));
   await page.route(/\/users\?/, route => route.fulfill({ json: { data: [{ id, username: 'operator01', fullname: 'Operator Produksi', roleuser: 'IT' }] } }));
+  await page.route('**/users/password/*', route => route.fulfill({ json: { password: 'StoredPassword42!' } }));
   let payload;
   await page.route('**/users/update/*', route => {
     payload = route.request().postDataJSON();
@@ -38,13 +39,36 @@ test('editing a user leaves password optional and preserves profile fields', asy
   await expect(modal.locator('input[name="fullname"]')).toHaveValue('Operator Produksi');
   await expect(modal.locator('input[name="password"]')).toBeVisible();
   await expect(modal.locator('input[name="password"]')).not.toHaveAttribute('required', '');
+  await expect(modal.locator('input[name="password"]')).toHaveValue('StoredPassword42!');
+  await expect(modal.locator('input[name="password"]')).toHaveAttribute('type', 'password');
+  await modal.getByRole('button', { name: 'Tampilkan kata sandi' }).click();
+  await expect(modal.locator('input[name="password"]')).toHaveAttribute('type', 'text');
   await modal.locator('input[name="fullname"]').fill('Operator Baru');
   await modal.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(page.locator('[role="alert"][title="Error"]')).toContainText('Mock save');
   expect(payload.fullname).toBe('Operator Baru');
   expect(payload.username).toBe('operator01');
-  expect(payload.password).toBe('');
+  expect(payload.password).toBe('StoredPassword42!');
   await modal.locator('input[name="password"]').fill('ChangedPassword42!');
   await modal.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect.poll(() => payload.password).toBe('ChangedPassword42!');
 });
+
+for (const scenario of ['legacy', 'error']) {
+  test(`editing handles ${scenario} password values`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('user', JSON.stringify({ id: 'admin', roleuser: 'admin' })));
+    await page.route(/\/users\?/, route => route.fulfill({ json: { data: [{ id: 'user-1', username: 'operator01', fullname: 'Operator', roleuser: 'IT' }] } }));
+    await page.route('**/users/password/*', route => route.fulfill({
+      status: scenario === 'error' ? 500 : 200,
+      json: scenario === 'error' ? { error: 'Gagal memuat password' } : { password: null },
+    }));
+    await page.goto('/studio/master/users');
+    await page.getByRole('row', { name: /operator01/ }).getByRole('button', { name: 'Ubah' }).click();
+    if (scenario === 'error') {
+      await expect(page.locator('[role="alert"][title="Error"]')).toContainText('Gagal memuat password');
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+    } else {
+      await expect(page.locator('dialog[open] input[name="password"]')).toHaveValue('');
+    }
+  });
+}

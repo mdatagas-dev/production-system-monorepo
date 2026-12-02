@@ -1,6 +1,6 @@
 "use client";
 import { userRole } from "@/lib/userRoles.mjs";
-import { Trash2, X, KeyRound } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import BtnCreate from "@/components/btn/btnCreate";
 import BtnDelete from "@/components/btn/btnDelete";
 import BtnEdit from "@/components/btn/btnEdit";
@@ -22,7 +22,6 @@ let cachedUser = null;
 
 export default function dashboardUserClient() {
   const { t, lang } = useLanguage();
-  const resetPasswordLabel = lang === "en" ? "Reset password" : "Atur ulang kata sandi";
   const [user, setUser] = useState(cachedUser);
   const [error, setError] = useState(null);
   const searchParams = useSearchParams();
@@ -34,36 +33,12 @@ export default function dashboardUserClient() {
   const [isLoading, setIsLoading] = useState(!cachedUser);
   const [deleteId, setDeleteId] = useState(null);
   const dialogRef = useRef(null);
-  const resetDialogRef = useRef(null);
-  const [resetTarget, setResetTarget] = useState(null);
-  const [isResetting, setIsResetting] = useState(false);
-  const [resetError, setResetError] = useState(null);
   const createDialogRef = useRef(null);
   const editDialogRef = useRef(null);
   const [editTarget, setEditTarget] = useState(null);
   const [formError, setFormError] = useState(null);
   const [createFormKey, setCreateFormKey] = useState(0);
 
-  const handleResetPassword = async () => {
-    if (!resetTarget || isResetting) return;
-    setIsResetting(true);
-    setResetError(null);
-    try {
-      const result = await fetchWithAuth(`${apiBaseUrl}/users/reset-password/${resetTarget.id}`, { method: "POST" });
-      if (result?.error) {
-        setResetError(result.error);
-        return;
-      }
-      setResetError(null);
-      resetDialogRef.current?.close();
-      setResetTarget(null);
-      setAlert(lang === "en" ? "Password reset to Minimal8@" : "Kata sandi berhasil diatur ulang ke Minimal8@");
-    } catch {
-      setResetError(lang === "en" ? "Failed to reset password. Try again." : "Gagal mereset password. Silakan coba lagi.");
-    } finally {
-      setIsResetting(false);
-    }
-  };
   const router = useRouter();
 
   const handleCreate = async (e) => {
@@ -90,6 +65,21 @@ export default function dashboardUserClient() {
     } catch (err) {
       console.error(err);
       setFormError(lang === "en" ? "Failed to add user" : "Gagal menambah user");
+    }
+  };
+
+  const handleOpenEdit = async (row) => {
+    setFormError(null);
+    try {
+      const result = await fetchWithAuth(`${apiBaseUrl}/users/password/${row.id}`, { cache: "no-store" });
+      if (result?.error) {
+        setFormError(result.error);
+        return;
+      }
+      setEditTarget({ ...row, password: result.password ?? "" });
+      editDialogRef.current?.showModal();
+    } catch {
+      setFormError(lang === "en" ? "Failed to load user password" : "Gagal memuat password user");
     }
   };
 
@@ -247,19 +237,8 @@ export default function dashboardUserClient() {
       align: "right",
       render: (value, row) => (
         <div className="flex gap-2 justify-end">
-          <Button variant="secondary" size="sm" icon={KeyRound} iconOnly onClick={() => {
-            setResetTarget(row);
-            setResetError(null);
-            resetDialogRef.current?.showModal();
-          }}>
-            {resetPasswordLabel}
-          </Button>
           <BtnEdit
-            onClick={() => {
-              setEditTarget(row);
-              setFormError(null);
-              editDialogRef.current?.showModal();
-            }}
+            onClick={() => handleOpenEdit(row)}
           />
           <BtnDelete
             onClick={() => {
@@ -346,24 +325,6 @@ export default function dashboardUserClient() {
             {t("common.close", "close")}
           </button>
         </form>
-      </dialog>
-
-      <dialog ref={resetDialogRef} className="modal modal-bottom sm:modal-middle" aria-labelledby="reset-password-title" onCancel={(event) => { if (isResetting) event.preventDefault(); }}>
-        <div className="modal-box rounded-[28px]">
-          <h3 id="reset-password-title" className="text-lg font-bold">{resetPasswordLabel}</h3>
-          <p className="py-4">
-            {lang === "en" ? "Reset password for " : "Atur ulang kata sandi untuk "}
-            <strong>{resetTarget?.fullname || resetTarget?.username}</strong>
-            {lang === "en" ? " to Minimal8@?" : " ke Minimal8@?"}
-          </p>
-          {resetError && <p role="alert" className="text-danger-ink">{resetError}</p>}
-          <div className="modal-action">
-            <Button variant="secondary" disabled={isResetting} onClick={() => resetDialogRef.current?.close()}>
-              {lang === "en" ? "Cancel" : "Batal"}
-            </Button>
-            <Button icon={KeyRound} isLoading={isResetting} onClick={handleResetPassword}>{resetPasswordLabel}</Button>
-          </div>
-        </div>
       </dialog>
 
       <dialog ref={dialogRef} className="modal modal-bottom sm:modal-middle">

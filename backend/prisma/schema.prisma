@@ -151,6 +151,7 @@ model uph {
 model users {
   username    String    @db.VarChar(255)
   hash        String    @db.VarChar(255)
+  password    String?   @db.Text
   email       String?   @db.VarChar(255)
   fullname    String?   @db.VarChar(255)
   roleuser    String    @db.VarChar(255)

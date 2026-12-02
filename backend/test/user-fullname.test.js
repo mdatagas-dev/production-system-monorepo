@@ -10,7 +10,11 @@ test('account creation validates and stores full name without an email', async (
   const originalCreate = prisma.users.create;
   let saved;
   prisma.users.findFirst = async () => null;
-  prisma.users.create = async ({ data }) => { saved = data; return { id: 'mock', fullname: data.fullname }; };
+  prisma.users.create = async ({ data, omit }) => {
+    saved = data;
+    assert.deepEqual(omit, { hash: true, password: true });
+    return { id: 'mock', fullname: data.fullname };
+  };
   const app = express();
   app.use(express.json());
   app.use('/users', users);
@@ -32,11 +36,53 @@ test('account creation validates and stores full name without an email', async (
     assert.equal(saved.fullname, 'Operator Produksi');
     assert.equal(saved.username, 'operator');
     assert.equal(await bcrypt.compare('test-password', saved.hash), true);
-    assert.equal('password' in saved, false);
+    assert.equal(saved.password, 'test-password');
     assert.equal('email' in saved, false);
   } finally {
     prisma.users.findFirst = originalFind;
     prisma.users.create = originalCreate;
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('editing synchronizes both passwords and preserves them when blank', async () => {
+  const originalFind = prisma.users.findFirst;
+  const originalUnique = prisma.users.findUnique;
+  const originalUpdate = prisma.users.update;
+  let current = { hash: await bcrypt.hash('OldPassword42!', 10), password: 'OldPassword42!' };
+  prisma.users.findFirst = async () => null;
+  prisma.users.findUnique = async () => current;
+  prisma.users.update = async ({ data, omit }) => {
+    assert.deepEqual(omit, { hash: true, password: true });
+    current = data;
+    return { id: 'mock', username: data.username };
+  };
+  const app = express();
+  app.use(express.json());
+  app.use('/users', users);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const update = password => fetch(`http://127.0.0.1:${server.address().port}/users/update/11111111-1111-4111-8111-111111111111`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'operator', fullname: 'Operator', roleuser: 'IT', password }),
+  });
+  try {
+    for (const password of [undefined, '', ' ']) {
+      assert.equal((await update(password)).status, 201);
+      assert.equal(current.password, 'OldPassword42!');
+      assert.equal(await bcrypt.compare('OldPassword42!', current.hash), true);
+    }
+    const response = await update('NewPassword42!');
+    assert.equal(response.status, 201);
+    assert.equal(current.password, 'NewPassword42!');
+    assert.equal(await bcrypt.compare('NewPassword42!', current.hash), true);
+    const body = await response.json();
+    assert.equal('password' in body.result, false);
+    assert.equal('hash' in body.result, false);
+  } finally {
+    prisma.users.findFirst = originalFind;
+    prisma.users.findUnique = originalUnique;
+    prisma.users.update = originalUpdate;
     await new Promise(resolve => server.close(resolve));
   }
 });
