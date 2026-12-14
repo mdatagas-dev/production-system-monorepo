@@ -7,7 +7,7 @@ Arduino Nano uses the supplied ANDON READY v1.0 firmware: USB serial, 115200 bau
 1. Plug Arduino into the Windows scanner PC. Close Arduino Serial Monitor or other programs using that COM port.
 2. Open the scanning page over **HTTPS** (or localhost) using a browser exposing `navigator.serial`; current Chrome/Edge are recommended. Plain HTTP on a LAN IP is not a secure context. Unsupported browsers show an explanation instead of opening a port.
 3. Click **Hubungkan Andon**, select the Arduino COM port, and wait for the handshake. Opening a Nano may reset it; the client allows 2 seconds before PING/STATUS. The device is connected only after verified replies.
-4. Refreshing the scan page in the same tab automatically reconnects a verified Andon if exactly one authorized USB port matches its vendor and product IDs. Manual disconnect clears the saved choice. If multiple adapters share those IDs, select the port manually. A lit tower alone does not confirm an active browser connection.
+4. Opening or refreshing the scan page in the same browser profile, or reconnecting USB while the page is open, automatically reconnects a verified Andon if exactly one authorized USB port matches its vendor and product IDs. Without a saved choice the page tries a single already-authorized 1a86:7523 adapter unless registered as the scale. This USB ID is shared by other adapters. Manual disconnect disables automatic selection until a new manual connection. If multiple adapters share those IDs, select the port manually. A lit tower alone does not confirm an active browser connection.
 5. If weighing is enabled, connect the scale separately with **Hubungkan timbangan**. Its saved port is independent of the Andon selection.
 
 ## Behavior

@@ -5,6 +5,9 @@ import { createAndon } from "@/lib/andon.mjs";
 
 const PORT_KEY = "gas.andonPort";
 
+// USB adapter on the workstation Nano. The handshake still verifies the firmware.
+const NANO_USB = { usbVendorId: 0x1a86, usbProductId: 0x7523 };
+
 function uniquePort(ports, info) {
   if (!Number.isInteger(info?.usbVendorId) || !Number.isInteger(info?.usbProductId)) return null;
   const matches = ports.filter(port => {
@@ -14,8 +17,8 @@ function uniquePort(ports, info) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-function forgetPort() {
-  try { window.sessionStorage.removeItem(PORT_KEY); }
+function disableAutoConnect() {
+  try { window.localStorage.setItem(PORT_KEY, "false"); }
   catch { /* Storage is optional for manual connections. */ }
 }
 
@@ -52,13 +55,13 @@ export function useAndon() {
       if (!current() || attempt.failed) return;
       setStatus("connected");
       if (!savedPort) {
-        forgetPort();
+        disableAutoConnect();
         try {
           const ports = await navigator.serial.getPorts();
           const { usbVendorId, usbProductId } = attempt.port.getInfo();
           const info = { usbVendorId, usbProductId };
           if (current() && !attempt.failed && uniquePort(ports, info) === attempt.port) {
-            window.sessionStorage.setItem(PORT_KEY, JSON.stringify(info));
+            window.localStorage.setItem(PORT_KEY, JSON.stringify(info));
           }
         } catch { /* Keep the verified connection even without storage. */ }
       }
@@ -76,15 +79,28 @@ export function useAndon() {
     mounted.current = true;
     if (!window.isSecureContext || !("serial" in navigator)) setStatus("unsupported");
     let cancelled = false;
+    let retryTimer;
     async function restore() {
       if (!window.isSecureContext || !navigator.serial) return;
       try {
-        const info = JSON.parse(window.sessionStorage.getItem(PORT_KEY));
+        if (active.current) {
+          if (active.current.failed) {
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(restore, 500);
+          }
+          return;
+        }
+        const saved = window.localStorage.getItem(PORT_KEY);
+        const info = saved === null ? NANO_USB : JSON.parse(saved);
         if (!info) return;
-        const port = uniquePort(await navigator.serial.getPorts(), info);
-        if (!cancelled && port) await connect(port);
+        const ports = await navigator.serial.getPorts();
+        const port = uniquePort(ports, info);
+        const scale = JSON.parse(window.localStorage.getItem("gas.scalePort"));
+        if (port && uniquePort(ports, scale) === port) return;
+        if (!cancelled && port && window.localStorage.getItem(PORT_KEY) === saved) await connect(port);
       } catch { /* Manual selection remains available. */ }
     }
+    navigator.serial?.addEventListener("connect", restore);
     void restore();
     const detached = (event) => {
       const attempt = active.current;
@@ -99,6 +115,8 @@ export function useAndon() {
     navigator.serial?.addEventListener("disconnect", detached);
     return () => {
       cancelled = true;
+      clearTimeout(retryTimer);
+      navigator.serial?.removeEventListener("connect", restore);
       mounted.current = false;
       navigator.serial?.removeEventListener("disconnect", detached);
       const attempt = active.current;
@@ -108,7 +126,7 @@ export function useAndon() {
   }, []);
 
   const disconnect = async () => {
-    forgetPort();
+    disableAutoConnect();
     const attempt = active.current;
     if (!attempt) return;
     attempt.failed = true;
