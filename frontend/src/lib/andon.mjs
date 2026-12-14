@@ -54,8 +54,9 @@ export function createAndon(
         if (line === "PONG" && pending.command === "PING")
           pending.resolve(line);
         else {
+          // Legacy towers report four relays. Newer firmware adds a fifth and SL.
           const match =
-            /^OK (IDLE|RUN|PASS|FAIL|TEST|MANUAL|LINK_LOST) R=([01]{4}) BZ=([01])$/.exec(
+            /^OK (IDLE|RUN|PASS|FAIL|TEST|MANUAL|LINK_LOST) R=[01]{4,5} BZ=[01](?: SL=[01])?$/.exec(
               line,
             );
           if (match && pending.command !== "PING") {

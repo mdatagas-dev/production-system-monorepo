@@ -29,7 +29,7 @@ export function canAccessMenu(user, departments, requiredRole) {
   const role = accountRole(user);
   if (!role || (requiredRole && role !== requiredRole)) return false;
   const department = userDepartment(user).toLowerCase();
-  if (userRole(user) === "qc") return Array.isArray(departments) && departments.includes("qc");
+  if (department === "qc") return !requiredRole && Array.isArray(departments) && departments.includes("qc");
   if (departments === "all") return true;
   if (departments.includes("admin")) return role === "superuser";
   return departments.includes(department);
@@ -37,7 +37,7 @@ export function canAccessMenu(user, departments, requiredRole) {
 
 export function canAccessPage(user, path) {
   if (path === "/auth/login") return true;
-  if (userRole(user) === "qc") return path === "/manage/scannings";
+  if (userDepartment(user).toLowerCase() === "qc") return path === "/manage/scannings";
   if (path === "/dashboard" || path === "/system/changelogs" || path === "/display" || path.startsWith("/display/")) {
     return canAccessMenu(user, "all");
   }
@@ -49,6 +49,7 @@ export function canAccessPage(user, path) {
     ["/master/uph", ["admin"]],
     ["/system/pins", ["it"]],
     ["/manage/scannings", ["ppc", "it", "qc"]],
+    ["/manage/datascans", ["it"]],
     ["/manage/repairs", ["qc"], "superuser"],
   ];
   const rule = pages.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`));

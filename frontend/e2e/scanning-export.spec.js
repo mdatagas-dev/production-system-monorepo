@@ -14,14 +14,15 @@ test.beforeEach(async ({ page }) => {
   });
   await page.route("**/model?*", route => route.fulfill({ json: { data: [] } }));
   await page.route("**/line", route => route.fulfill({ json: { data: [] } }));
+  await page.route("**/rdps/total-po-scan?*", route => route.fulfill({ json: { data: [{ ...registration, countsubline: 42 }], total: 1, totalPages: 1 } }));
   await page.route("**/registscan?*", route => route.fulfill({ json: { data: [registration], total: 1, totalPages: 1 } }));
 });
 
-test("Scanning replaces the Data Scan menu and offers export on each production row", async ({ page }) => {
+test("Scanning keeps management actions and Data Scan keeps production exports", async ({ page }) => {
   await page.goto("/studio/manage/scannings");
   await expect(page.locator("h1")).toHaveText("Pemindaian");
-  await expect(page.getByRole("navigation").getByRole("link", { name: /Data Scan|Data Pindai/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Ekspor", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation").getByRole("link", { name: /Data Scan|Data Pindai/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ekspor", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Tambah", exact: true })).toBeVisible();
   const row = page.getByRole("row").filter({ hasText: "ORDER/888" });
   await expect(row.getByRole("link", { name: "Detail", exact: true })).toBeVisible();
@@ -32,7 +33,7 @@ test("Scanning replaces the Data Scan menu and offers export on each production 
 
 test("exports a real workbook with the selected row's complete grouping filters", async ({ page }) => {
   await page.route("**/rdps/export-scan-history?*", route => route.fulfill({ json: { data: exportData } }));
-  await page.goto("/studio/manage/scannings");
+  await page.goto("/studio/manage/datascans");
   const requestPromise = page.waitForRequest("**/rdps/export-scan-history?*");
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Ekspor", exact: true }).click();
@@ -55,7 +56,7 @@ for (const [name, body, status, message] of [
     let downloads = 0;
     page.on("download", () => downloads++);
     await page.route("**/rdps/export-scan-history?*", route => route.fulfill({ status, json: body }));
-    await page.goto("/studio/manage/scannings");
+    await page.goto("/studio/manage/datascans");
     const button = page.getByRole("button", { name: "Ekspor", exact: true });
     await button.click();
     await expect(page.getByText(message, { exact: true })).toBeVisible();
@@ -64,13 +65,13 @@ for (const [name, body, status, message] of [
   });
 }
 
-test("the old Data Scan URL redirects to Scanning", async ({ request }) => {
-  const response = await request.get("/studio/manage/datascans", { maxRedirects: 0 });
-  expect([307, 308]).toContain(response.status());
-  expect(new URL(response.headers().location, response.url()).pathname).toBe("/studio/manage/scannings");
+test("Data Scan is directly accessible for IT", async ({ page }) => {
+  await page.goto("/studio/manage/datascans");
+  await expect(page.locator("h1")).toHaveText("Data Pindai");
+  await expect(page.getByRole("button", { name: "Ekspor", exact: true })).toBeVisible();
 });
 
-for (const user of [{ roleuser: "QC" }, { roleuser: "user", depart: "QC" }]) {
+for (const user of [{ roleuser: "QC" }, { roleuser: "user", depart: "QC" }, { roleuser: "superuser", depart: "QC" }]) {
   test(`QC only sees rework and export actions (${user.roleuser})`, async ({ page }) => {
     await page.addInitScript(user => localStorage.setItem("user", JSON.stringify(user)), user);
     await page.route("**/registscan?*", route => {
@@ -104,6 +105,7 @@ test("QC cannot open other modules or Scanning management pages by URL", async (
 });
 
 test("rework export uses only the selected registration's history", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("user", JSON.stringify({ roleuser: "user", depart: "QC" })));
   await page.route("**/registscan?*", route => route.fulfill({ json: { data: [{ ...registration, is_rework: true }], total: 1, totalPages: 1 } }));
   await page.route("**/rdps/history", route => route.fulfill({ json: { data: [{ sn: "REWORK001" }] } }));
   await page.goto("/studio/manage/scannings");
@@ -134,3 +136,13 @@ test("export remains usable on mobile with keyboard focus", async ({ page }) => 
   await downloadPromise;
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+for (const roleuser of ['user', 'superuser']) {
+  test(`PPC has no Data Scan or export capability (${roleuser})`, async ({ page }) => {
+    await page.addInitScript(roleuser => localStorage.setItem('user', JSON.stringify({ roleuser, depart: 'ppc' })), roleuser);
+    await page.goto('/studio/manage/scannings');
+    await expect(page.getByRole('row').filter({ hasText: 'ORDER/888' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ekspor', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('navigation').getByRole('link', { name: /Data Scan|Data Pindai/ })).toHaveCount(0);
+  });
+}

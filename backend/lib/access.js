@@ -1,4 +1,4 @@
-const { accountRole, userDepartment, userRole } = require('./user-role');
+const { accountRole, userDepartment } = require('./user-role');
 
 function canAccessApi(user, baseUrl, path, method, query = {}) {
   const role = accountRole(user);
@@ -8,7 +8,7 @@ function canAccessApi(user, baseUrl, path, method, query = {}) {
   const route = path.toLowerCase().replace(/\/+$/, '') || '/';
   const module = baseUrl.toLowerCase();
   const scanningDepartment = ['it', 'ppc'].includes(department);
-  if (userRole(user) === 'qc') {
+  if (department === 'qc') {
     return isRead && ((module === '/registscan' && route === '/') || (module === '/rdps' && route === '/history'));
   }
   switch (module) {
@@ -29,6 +29,7 @@ function canAccessApi(user, baseUrl, path, method, query = {}) {
     case '/registscan':
       return scanningDepartment || (department === 'qc' && isRead && route === '/');
     case '/rdps':
+      if (['/total-po-scan', '/export-scan-history', '/export-odf-po-detail'].includes(route)) return isRead && department === 'it';
       return (isRead && route === '/dashboard') || scanningDepartment || (department === 'qc' && isRead && route === '/history');
     case '/repair':
       return department === 'qc' && role === 'superuser';

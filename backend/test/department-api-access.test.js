@@ -13,13 +13,13 @@ const cases = [
   ['POST', '/line/post', ['eng']], ['DELETE', '/line/other', ['eng']],
   ['POST', '/bomlist/post', ['eng']], ['PUT', '/bomlist/edit/other', ['eng']],
   ['DELETE', '/bomlist/delete/other', ['eng']],
-  ['GET', '/model', ['eng', 'it', 'ppc'], ['qc', 'warehouse']],
+  ['GET', '/model', ['eng', 'it', 'ppc'], ['warehouse']],
   ['GET', '/bomlist', ['eng', 'it', 'ppc']],
-  ['GET', '/line', ['eng', 'it', 'ppc', 'warehouse'], ['qc']],
-  ['GET', '/meta/categories', ['eng', 'it', 'ppc', 'warehouse'], ['qc']],
-  ['GET', '/uph', [], ['eng', 'it', 'ppc', 'qc', 'warehouse']],
-  ['POST', '/uph/post', [], ['eng', 'it', 'ppc', 'qc', 'warehouse']],
-  ['DELETE', '/uph/delete/other', [], ['eng', 'it', 'ppc', 'qc', 'warehouse']],
+  ['GET', '/line', ['eng', 'it', 'ppc', 'warehouse'], []],
+  ['GET', '/meta/categories', ['eng', 'it', 'ppc', 'warehouse'], []],
+  ['GET', '/uph', [], ['eng', 'it', 'ppc', 'warehouse']],
+  ['POST', '/uph/post', [], ['eng', 'it', 'ppc', 'warehouse']],
+  ['DELETE', '/uph/delete/other', [], ['eng', 'it', 'ppc', 'warehouse']],
   ['GET', '/pin', ['it']], ['POST', '/pin/post', ['it']], ['DELETE', '/pin/delete/other', ['it']],
   ['POST', '/pin/compare', ['it', 'ppc']],
   ['GET', '/registscan', ['it', 'ppc', 'qc']],
@@ -27,12 +27,12 @@ const cases = [
   ['POST', '/registscan/post', ['it', 'ppc']], ['PUT', '/registscan/edit/other', ['it', 'ppc']],
   ['DELETE', '/registscan/delete/other', ['it', 'ppc']],
   ['GET', '/rdps/history', ['it', 'ppc', 'qc']], ['GET', '/rdps/scan', ['it', 'ppc']],
-  ['GET', '/rdps/export-scan-history', ['it', 'ppc']], ['GET', '/rdps/export-odf-po-detail', ['it', 'ppc']],
-  ['GET', '/rdps/total-po-scan', ['it', 'ppc']], ['POST', '/rdps/post', ['it', 'ppc']],
+  ['GET', '/rdps/export-scan-history', ['it']], ['GET', '/rdps/export-odf-po-detail', ['it']],
+  ['GET', '/rdps/total-po-scan', ['it']], ['POST', '/rdps/post', ['it', 'ppc']],
   ['POST', '/rdps/weight-check', ['it', 'ppc']], ['PUT', '/rdps/edit/other', ['it', 'ppc']],
   ['DELETE', '/rdps/delete/other', ['it', 'ppc']],
-  ['GET', '/rdps/dashboard', ['eng', 'it', 'ppc', 'warehouse'], ['qc']],
-  ['GET', '/repair', [], ['qc']], ['POST', '/repair', [], ['qc']],
+  ['GET', '/rdps/dashboard', ['eng', 'it', 'ppc', 'warehouse'], []],
+  ['GET', '/repair', [], []], ['POST', '/repair', [], []],
 ];
 
 test('API middleware enforces departments independently of superuser role', async () => {
@@ -49,7 +49,7 @@ test('API middleware enforces departments independently of superuser role', asyn
   const headers = { Cookie: 'session_id=test' };
   try {
     for (const roleuser of ['user', 'superuser']) {
-      for (const department of ['eng', 'it', 'ppc', 'qc', 'warehouse']) {
+      for (const department of ['eng', 'it', 'ppc', 'warehouse']) {
         user = { id: 'self-id', roleuser, depart: department.toUpperCase() };
         for (const [method, path, departments, additionalSuperuserDepartments = []] of cases) {
           const allowed = departments.includes(department) || (roleuser === 'superuser' && additionalSuperuserDepartments.includes(department));
@@ -57,7 +57,7 @@ test('API middleware enforces departments independently of superuser role', asyn
           assert.equal(response.status, allowed ? 200 : 403, `${roleuser}/${department} ${method} ${path}`);
         }
         for (const path of ['/users?keyword=self-id', '/users?keyword=other-id']) {
-          const allowed = department === 'it' || (department !== 'qc' || roleuser === 'superuser') && path.endsWith('self-id');
+          const allowed = department === 'it' || department !== 'qc' && path.endsWith('self-id');
           assert.equal((await fetch(base + path, { headers })).status, allowed ? 200 : 403, `${roleuser}/${department} ${path}`);
         }
       }

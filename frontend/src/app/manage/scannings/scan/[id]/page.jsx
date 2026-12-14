@@ -29,14 +29,19 @@ export default function ScanProdPage() {
   // halaman detail & edit — bukan lagi dari sessionStorage.
   const { id: registId } = useParams();
   const andon = useAndon();
-  const andonLabel =
-    andon.status === "connected"
-      ? (lang === "en" ? "Disconnect Andon" : "Putuskan Andon")
-      : andon.status === "connecting"
-        ? (lang === "en" ? "Connecting Andon…" : "Menghubungkan Andon…")
-        : andon.status === "disconnecting"
-          ? (lang === "en" ? "Disconnecting Andon…" : "Memutuskan Andon…")
-          : (lang === "en" ? "Connect Andon" : "Hubungkan Andon");
+  const en = lang === "en";
+  const andonLabel = {
+    disconnected: en ? "Connect Andon" : "Hubungkan Andon",
+    connecting: en ? "Connecting Andon…" : "Menghubungkan Andon…",
+    connected: en ? "Disconnect Andon" : "Putuskan Andon",
+    disconnecting: en ? "Disconnecting Andon…" : "Memutuskan Andon…",
+    error: en ? "Reconnect Andon" : "Hubungkan Ulang Andon",
+    unsupported: en ? "Andon unavailable" : "Andon tidak tersedia",
+  }[andon.status];
+  const andonNotice = andon.status === "unsupported"
+    ? (en ? "Andon requires Web Serial. Use Chrome or Edge over HTTPS or localhost."
+          : "Andon memerlukan Web Serial. Gunakan Chrome atau Edge melalui HTTPS atau localhost.")
+    : andon.error;
   const snRef = useRef(null);
   const weightGateRef = useRef(null);
   const submitRef = useRef(false);
@@ -410,7 +415,8 @@ export default function ScanProdPage() {
                 icon={andon.status === "connected" ? Unplug : Siren}
                 isLoading={andon.status === "connecting"}
                 aria-pressed={andon.status === "connected"}
-                title={andon.error || andonLabel}
+                title={andonLabel}
+                aria-describedby={andonNotice ? "andon-notice" : undefined}
                 disabled={[
                   "connecting",
                   "disconnecting",
@@ -430,6 +436,11 @@ export default function ScanProdPage() {
               />
             </div>
           </div>
+          {andonNotice && (
+            <p id="andon-notice" role="alert" className="mt-2 text-sm text-error">
+              {andonNotice}
+            </p>
+          )}
         </div>
 
         <FormRecordScanPage

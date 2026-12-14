@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import fetchWithAuth from "@/lib/fetchWithAuth";
 import apiBaseUrl from "@/lib/urlEndPoint";
 import { LanguageProvider } from "@/context/LanguageContext";
-import { userRole, canAccessPage } from "@/lib/userRoles.mjs";
+import { userDepartment, canAccessPage } from "@/lib/userRoles.mjs";
 
 export default function ClientLayout({ children }) {
   const router = useRouter();
@@ -19,7 +19,7 @@ export default function ClientLayout({ children }) {
   const isRestrictedPage = !!user && !canAccessPage(user, pathName);
 
   useEffect(() => {
-    if (isRestrictedPage) router.replace(userRole(user) === "qc" ? "/manage/scannings?is_rework=true" : "/dashboard");
+    if (isRestrictedPage) router.replace(userDepartment(user).toLowerCase() === "qc" ? "/manage/scannings?is_rework=true" : "/dashboard");
   }, [isRestrictedPage, router, user]);
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function ClientLayout({ children }) {
     } else {
       if (isLoginPage) {
         try {
-          const destination = userRole(JSON.parse(storedUser)) === "qc"
+          const destination = userDepartment(JSON.parse(storedUser)).toLowerCase() === "qc"
             ? "/manage/scannings?is_rework=true" : "/dashboard";
           router.replace(destination);
         } catch {
@@ -62,7 +62,7 @@ export default function ClientLayout({ children }) {
             throw new Error("Invalid stored user");
           }
           setUser(parsedUser);
-          if (parsedUser.id && !isDisplayPage && userRole(parsedUser) !== "qc") {
+          if (parsedUser.id && !isDisplayPage && userDepartment(parsedUser).toLowerCase() !== "qc") {
             fetchWithAuth(`${apiBaseUrl}/users?keyword=${encodeURIComponent(parsedUser.id)}`)
               .then((result) => {
                 const profile = result?.data?.find((item) => item.id === parsedUser.id);

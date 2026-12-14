@@ -83,6 +83,12 @@ export default function SideBar({ user }) {
           roles: ["ppc", "it", "qc"],
         },
         {
+          id: "datascan",
+          label: "Data Scan",
+          href: "/manage/datascans",
+          roles: ["it"],
+        },
+        {
           id: "repair TCL",
           label: "Repair",
           href: "/manage/repairs",

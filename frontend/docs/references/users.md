@@ -17,12 +17,11 @@ and soft-delete fields remain supported.
   session name for `departement`). Access checks derive the effective permission
   from both fields; they must not overwrite the stored account role.
 - Superuser follows department menu/API permissions and gains UPH access through
-  its role, matching the original menu model. It does not bypass department
+  its role outside QC, matching the original menu model with the requested QC exception. It does not bypass department
   restrictions. Old `admin` aliases and department-valued roles remain readable.
-- Regular User/QC accounts have only Rework read/export access. Production rows,
-  exports, Repair, master data, and writes remain denied. Superuser/QC follows
-  the original QC department menus with UPH through its role: Dashboard, Rework,
-  Repair, UPH, and release logs. Its scanning data/actions are still rework-only.
+- Both User/QC and Superuser/QC accounts have only Rework read/export access.
+  The QC exception takes precedence over superuser privileges, including UPH,
+  Dashboard, Repair, and release logs. Production data and all writes are denied.
 - Create/update requests require the two separate values. Department names are
   no longer accepted as `roleuser` values.
 
@@ -38,15 +37,17 @@ department, the effective role takes precedence to preserve their access.
 | Area | Management access | Supporting read access |
 | --- | --- | --- |
 | Users, stored password | IT | Other non-QC users may refresh only their own profile by exact user ID; the database query also scopes to that ID. |
-| Model | ENG | IT/PPC scanning forms; all superusers for UPH forms (also Superuser/QC repair forms). |
+| Model | ENG | IT/PPC scanning forms; non-QC superusers for UPH forms. |
 | Line | ENG | Authenticated non-QC dashboard users; existing anonymous TV reads remain public. |
 | Bomlist | ENG | IT/PPC scanning forms. |
 | Product categories | Read only | Authenticated users except regular User/QC. |
-| UPH | Superuser, regardless of department | Same role requirement. |
+| UPH | Superuser outside QC | Same role and department requirement. |
 | PIN | IT | PPC can call POST /pin/compare for scanning authorization, but cannot read/manage PINs. |
-| Scanning and scan records | IT/PPC | QC may only list/export rework; no scanning writes or production exports. |
-| Repair | Superuser/QC | Same role/department requirement. |
-| Dashboard | Read only | All recognized non-QC accounts, plus Superuser/QC. Anonymous TV reads remain public. |
+| Scanning and scan records | IT/PPC | Registration/scan operations follow the old Scanning/Record Scan access. PPC has no grouped production Data Scan export. |
+| Data Scan | IT, read/export only | All owners' production scan groups, matching the old Data Scan page. Restored at `/manage/datascans`. |
+| Rework | QC, read/export only | Both account roles; active rework registrations across owners. |
+| Repair | None under the current QC-only-Rework policy | Original QC repair access is intentionally disabled. |
+| Dashboard | Read only | All recognized non-QC accounts. Anonymous TV reads remain public. |
 
 Department permissions apply to both `user` and `superuser`. The backend enforces
 its matrix before routing authenticated requests; frontend page guards also
@@ -58,3 +59,9 @@ QC rework reads use `GET /registscan` with a mandatory rework constraint and
 `GET /rdps/history` for an active rework registration. Rework history remains
 available across registration owners. Anonymous TV display reads remain public;
 supplying a session cookie applies normal session and department restrictions.
+
+The former redirect from `/manage/datascans` to Scanning has been removed. IT's
+Data Scan remains separate from registration management so regular IT users keep
+cross-owner production exports without changing their registration ownership
+scope. Extra export actions have been removed from normal Scanning rows. Release
+logs remain a new informational page for non-QC accounts, with no old counterpart.

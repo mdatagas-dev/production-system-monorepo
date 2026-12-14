@@ -30,6 +30,7 @@ export function Sidebar({ user, isCollapsed, onToggleCollapse }) {
     dashboard: LayoutDashboard,
     bomlist: Layers,
     registscan: QrCode,
+    datascan: QrCode,
     user: Users,
     "Auth_Production": Lock,
     model: Tv,
@@ -96,6 +97,12 @@ export function Sidebar({ user, isCollapsed, onToggleCollapse }) {
           label: "Scanning",
           href: "/manage/scannings",
           roles: ["ppc", "it", "qc"],
+        },
+        {
+          id: "datascan",
+          label: "Data Scan",
+          href: "/manage/datascans",
+          roles: ["it"],
         },
         {
           id: "repair",

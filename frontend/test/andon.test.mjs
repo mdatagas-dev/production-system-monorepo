@@ -4,7 +4,7 @@ import { createAndon, GREEN_MS } from "../src/lib/andon.mjs";
 
 const flush = async () => { for (let i = 0; i < 80; i++) await Promise.resolve(); };
 
-function device(initial = "IDLE") {
+function device(initial = "IDLE", extended = false) {
   return {
     state: initial, commands: [], hold: false, writeFails: false, writeHangs: false, closes: 0,
     async open(settings) {
@@ -23,7 +23,7 @@ function device(initial = "IDLE") {
     send(line) { this.reader.enqueue(new TextEncoder().encode(line)); },
     reply(command) {
       const relays = { IDLE: "0000", RUN: "0100", PASS: "0010", FAIL: "1000" }[this.state];
-      const line = command === "PING" ? "PONG\r\n" : `OK ${this.state} R=${relays} BZ=0\r\n`;
+      const line = command === "PING" ? "PONG\r\n" : `OK ${this.state} R=${relays}${extended ? "0" : ""} BZ=0${extended ? " SL=0" : ""}\r\n`;
       // Arbitrary byte splits, including CR/LF in separate chunks.
       for (let i = 0; i < line.length; i += 3) this.send(line.slice(i, i + 3));
     },
@@ -35,9 +35,9 @@ function device(initial = "IDLE") {
   };
 }
 
-async function connected(t, initial) {
+async function connected(t, initial, extended) {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
-  const port = device(initial), states = [], errors = [];
+  const port = device(initial, extended), states = [], errors = [];
   const andon = createAndon(port, { onState: (state) => states.push(state), onError: (error) => errors.push(error.message) });
   const starting = andon.start();
   await flush();
@@ -191,4 +191,13 @@ test("cleanup during boot cancels handshake and closes the unlocked port", async
   t.mock.timers.tick(10000); await flush();
   assert.deepEqual(port.commands, []);
   assert.equal(port.closes, 1);
+});
+
+test("five-relay Andon with SL connects and confirms scan results", async (t) => {
+  const { port, andon, states, errors } = await connected(t, "IDLE", true);
+  assert.deepEqual(port.commands, ["PING", "STATUS", "RUN"]);
+  andon.result(true);
+  await flush();
+  assert.deepEqual(states, ["IDLE", "RUN", "PASS"]);
+  assert.deepEqual(errors, []);
 });

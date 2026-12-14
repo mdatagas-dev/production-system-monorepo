@@ -158,20 +158,13 @@ export default function RegistScanClient() {
   };
 
   const exportScan = async (row) => {
-    if (exportingId !== null || (isExportOnly && row.is_rework !== true)) return;
+    if (exportingId !== null || !isExportOnly || row.is_rework !== true) return;
     setExportingId(row.id);
     setExportError(null);
     try {
-      const params = new URLSearchParams();
-      for (const key of ["model", "unit_type", "po_number", "order_number", "subline"]) {
-        params.set(key, row[key] ?? "");
-      }
-      const endpoint = row.is_rework
-        ? `${apiBaseUrl}/rdps/history`
-        : `${apiBaseUrl}/rdps/export-scan-history?${params}`;
-      const result = await fetchWithAuth(endpoint, {
+      const result = await fetchWithAuth(`${apiBaseUrl}/rdps/history`, {
         cache: "no-store",
-        ...(row.is_rework ? { headers: { idRegist: row.id } } : {}),
+        headers: { idRegist: row.id },
       });
       if (result?.error || !Array.isArray(result?.data) || result.data.length === 0) {
         throw new Error(result?.error || (lang === "en" ? "No scan data to export" : "Tidak ada data scan untuk diekspor"));
@@ -300,7 +293,7 @@ export default function RegistScanClient() {
               </Button>
             </>
           )}
-          <Button
+          {isExportOnly && <Button
             size="sm"
             variant="secondary"
             icon={Download}
@@ -310,7 +303,7 @@ export default function RegistScanClient() {
             onClick={() => exportScan(row)}
           >
             {lang === "en" ? "Export" : "Ekspor"}
-          </Button>
+          </Button>}
         </div>
       ),
     },

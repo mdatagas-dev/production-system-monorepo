@@ -1,5 +1,5 @@
 "use client";
-import { userRole } from "@/lib/userRoles.mjs";
+import { userDepartment } from "@/lib/userRoles.mjs";
 import { useState } from "react";
 import { LogIn } from "lucide-react";
 import Toast from "@/components/alert/toast";
@@ -52,7 +52,7 @@ export default function LoginPage() {
         localStorage.setItem("user", JSON.stringify(result.user));
       }
 
-      window.location.href = userRole(result.user) === "qc"
+      window.location.href = userDepartment(result.user).toLowerCase() === "qc"
         ? "/studio/manage/scannings?is_rework=true" : "/studio/dashboard";
     } catch (error) {
       console.error("Login catch error:", error);

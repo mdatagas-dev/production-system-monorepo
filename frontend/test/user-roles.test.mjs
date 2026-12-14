@@ -19,17 +19,18 @@ test('superusers follow their department menus and only gain UPH through their r
   for (const roleuser of ['user', 'superuser']) {
     for (const department of ['eng', 'it', 'ppc', 'qc']) {
       const user = { roleuser, departement: department };
-      assert.equal(canAccessMenu(user, ['admin']), roleuser === 'superuser');
+      assert.equal(canAccessMenu(user, ['admin']), roleuser === 'superuser' && department !== 'qc');
       assert.equal(canAccessMenu(user, ['eng']), department === 'eng');
       assert.equal(canAccessMenu(user, ['it']), department === 'it');
       assert.equal(canAccessMenu(user, ['ppc', 'it', 'qc']), department !== 'eng');
-      assert.equal(canAccessMenu(user, ['qc'], 'superuser'), roleuser === 'superuser' && department === 'qc');
-      assert.equal(canAccessMenu(user, 'all'), roleuser === 'superuser' || department !== 'qc');
+      assert.equal(canAccessMenu(user, ['qc'], 'superuser'), false);
+      assert.equal(canAccessMenu(user, 'all'), department !== 'qc');
       assert.equal(canAccessPage(user, '/master/models/create'), department === 'eng');
       assert.equal(canAccessPage(user, '/master/users'), department === 'it');
-      assert.equal(canAccessPage(user, '/master/uph'), roleuser === 'superuser');
+      assert.equal(canAccessPage(user, '/manage/datascans'), department === 'it');
+      assert.equal(canAccessPage(user, '/master/uph'), roleuser === 'superuser' && department !== 'qc');
       assert.equal(canAccessPage(user, '/manage/scannings/scan/test'), ['it', 'ppc'].includes(department));
-      assert.equal(canAccessPage(user, '/manage/repairs'), roleuser === 'superuser' && department === 'qc');
+      assert.equal(canAccessPage(user, '/manage/repairs'), false);
     }
   }
   assert.equal(canAccessMenu({ roleuser: 'unknown', depart: 'IT' }, ['it']), false);

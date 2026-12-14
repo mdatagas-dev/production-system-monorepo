@@ -39,11 +39,6 @@ export default (phase) => {
     async redirects() {
       return [
         {
-          source: "/manage/datascans",
-          destination: "/manage/scannings",
-          permanent: true,
-        },
-        {
           source: "/manage/scannings/history/:registId/:historyId",
           destination: "/manage/scannings/history/:registId",
           permanent: false,

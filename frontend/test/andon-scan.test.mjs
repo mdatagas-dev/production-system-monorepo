@@ -13,7 +13,7 @@ const { code } = transformSync(readFileSync(new URL("../src/app/manage/scannings
 });
 
 // Exercise the real submit handler; no backend writes or serial hardware.
-function scanPage({ response = { status: 201, body: { data: { id: "saved" }, message: "Saved" } }, fails = false, bom = [], andonStatus = "connected" } = {}) {
+function scanPage({ response = { status: 201, body: { data: { id: "saved" }, message: "Saved" } }, fails = false, bom = [], andonError = "", andonStatus = "connected" } = {}) {
   const events = [], state = [], exports = {};
   let cursor = 0, refCursor = 0, effectCursor = 0;
   const refs = [], dependencies = [];
@@ -45,7 +45,7 @@ function scanPage({ response = { status: 201, body: { data: { id: "saved" }, mes
         },
       };
       if (id === "@/hooks/use-andon") return { useAndon: () => ({
-        status: andonStatus, state: "RUN",
+        status: andonStatus, error: andonError, state: "RUN",
         result: (ok) => events.push(ok ? "PASS" : "FAIL"),
         unknown: () => events.push("UNKNOWN"), acknowledge: () => events.push("ACK"),
       }) };
@@ -69,11 +69,11 @@ function scanPage({ response = { status: 201, body: { data: { id: "saved" }, mes
     },
   });
   const tree = exports.default();
-  const find = (node, type = FormRecord) => {
+  const find = (node, type = FormRecord, id) => {
     if (!node || typeof node !== "object") return null;
-    if (node.type === type) return node;
+    if (node.type === type && (!id || node.props.id === id)) return node;
     for (const child of [node.props?.children].flat()) {
-      const found = find(child, type);
+      const found = find(child, type, id);
       if (found) return found;
     }
     return null;
@@ -82,7 +82,7 @@ function scanPage({ response = { status: 201, body: { data: { id: "saved" }, mes
   assert.ok(form);
   return {
     layout: find(tree, "div"), form,
-    andonButton: find(tree, Button), Button, Siren, Unplug,
+    notice: find(tree, "p", "andon-notice"), andonButton: find(tree, Button), Button, Siren, Unplug,
     events, get feedback() { return state[7]; },
     invalid: form.props.onInvalid,
     render() {
@@ -97,6 +97,19 @@ function scanPage({ response = { status: 201, body: { data: { id: "saved" }, mes
     submit: (data) => form.props.onSubmit({ preventDefault() {}, target: { data, reset() { events.push("RESET"); } } }),
   };
 }
+
+test("Andon exposes connection failures and unavailable serial access inline", () => {
+  const failed = scanPage({ andonStatus: "error", andonError: "USB terputus" });
+  assert.equal(failed.notice.props.children, "USB terputus");
+  assert.equal(failed.andonButton.props.children, "Hubungkan Ulang Andon");
+  assert.equal(failed.andonButton.props.disabled, false);
+  const unavailable = scanPage({ andonStatus: "unsupported" });
+  assert.match(unavailable.notice.props.children, /Web Serial.*HTTPS/);
+  assert.equal(unavailable.andonButton.props.disabled, true);
+  const connected = scanPage();
+  assert.equal(connected.notice, null);
+  assert.equal(connected.andonButton.props.children, "Putuskan Andon");
+});
 
 test("Andon shows loading dots while connecting and the disconnect icon when connected", () => {
   for (const andonStatus of ["disconnected", "connecting", "connected", "error"]) {
