@@ -11,6 +11,7 @@ export function createAndon(
 ) {
   let stopped = false,
     ready = false,
+    alarm = false,
     pending,
     heartbeat,
     greenTimer,
@@ -149,16 +150,21 @@ export function createAndon(
       await command("PING");
       await command("STATUS");
       // Preserve a latched alarm on reconnect; never replay an old PASS.
-      await command(state === "FAIL" ? "ACK" : "RUN");
+      alarm = state === "FAIL";
+      await command(alarm ? "FAIL" : "RUN");
       if (stopped || closing) return;
       ready = true;
       heartbeat = setInterval(() => {
-        if (!pending) void command("PING").catch(() => {});
+        if (pending) return;
+        // Refresh FAIL before the firmware's 10-second buzzer timeout.
+        if (alarm) void command("FAIL", () => alarm && ready).catch(() => {});
+        else void command("PING").catch(() => {});
       }, 3000);
     },
     result(passed) {
       cancelGreen();
       if (!ready || stopped) return;
+      alarm = !passed;
       const version = revision;
       void command(passed ? "PASS" : "FAIL", () => revision === version)
         .then((sent) => {
@@ -170,20 +176,16 @@ export function createAndon(
         })
         .catch(() => {});
     },
-    acknowledge() {
-      if (ready && !stopped) void command("ACK").catch(() => {});
-    },
     unknown() {
+      if (alarm) return;
       cancelGreen();
       if (ready && !stopped) {
         const version = revision;
         void command("STATUS", () => revision === version)
           .then((sent) => {
-            if (sent)
-              return command(
-                state === "FAIL" ? "ACK" : "RUN",
-                () => revision === version,
-              );
+            if (!sent || revision !== version) return;
+            alarm = state === "FAIL";
+            return command(alarm ? "FAIL" : "RUN", () => revision === version);
           })
           .catch(() => {});
       }

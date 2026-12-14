@@ -14,7 +14,7 @@ const { code } = transformSync(readFileSync(new URL("../src/app/manage/scannings
 
 // Exercise the real submit handler; no backend writes or serial hardware.
 function scanPage({ response = { status: 201, body: { data: { id: "saved" }, message: "Saved" } }, fails = false, bom = [], andonError = "", andonStatus = "connected" } = {}) {
-  const events = [], state = [], exports = {};
+  const events = [], sounds = [], state = [], exports = {};
   let cursor = 0, refCursor = 0, effectCursor = 0;
   const refs = [], dependencies = [];
   let pendingEffects = [];
@@ -26,6 +26,13 @@ function scanPage({ response = { status: 201, body: { data: { id: "saved" }, mes
   runInNewContext(code, {
     exports,
     console: { log() {}, error() {} },
+    window: {},
+    Audio: class {
+      constructor(src) { this.src = src; }
+      pause() {}
+      addEventListener() {}
+      async play() { sounds.push([this.src, this.loop]); }
+    },
     sessionStorage: { getItem: () => "registration", setItem() {} },
     FormData: class { constructor(form) { this.form = form; } entries() { return Object.entries(this.form.data); } },
     require(id) {
@@ -83,7 +90,7 @@ function scanPage({ response = { status: 201, body: { data: { id: "saved" }, mes
   return {
     layout: find(tree, "div"), form,
     notice: find(tree, "p", "andon-notice"), andonButton: find(tree, Button), Button, Siren, Unplug,
-    events, get feedback() { return state[7]; },
+    events, sounds, get feedback() { return state[7]; },
     invalid: form.props.onInvalid,
     render() {
       cursor = refCursor = effectCursor = 0;
@@ -140,19 +147,29 @@ test("scan page sends PASS only after confirmed save; backend rejection sends FA
   const rejected = scanPage({ response: { status: 409, body: { error: "Duplicate" } } });
   await rejected.submit({ sn: "SN1" });
   assert.deepEqual(rejected.events, ["POST", "FAIL"]);
+  assert.deepEqual(rejected.sounds, [["/studio/audio/failed.mp3", true]]);
   assert.equal(rejected.feedback.message, "Duplicate");
 });
 
-test("carton/BOM/native invalid input signals FAIL without saving", async () => {
+test("Save triggers alarms for carton and BOM mismatches before POST", async () => {
   const carton = scanPage();
   await carton.submit({ sn: "SN1", sn_carton: "SN2" });
   assert.deepEqual(carton.events, ["FAIL"]);
-  const bom = scanPage({ bom: [{ pcb_idu: "PCB" }] });
+  assert.deepEqual(carton.sounds, [["/studio/audio/failed.mp3", true]]);
+  const bom = scanPage({ bom: [{ pcb_idu: "9001786" }] });
   await bom.submit({ sn: "SN1", pcb_idu: "WRONG" });
+  assert.equal(bom.feedback.message, "tidak sesuai bomlist pcb_idu : 9001786");
   assert.deepEqual(bom.events, ["FAIL"]);
+  assert.deepEqual(bom.sounds, [["/studio/audio/failed.mp3", true]]);
+  await bom.submit({ sn: "SN1", pcb_idu: "9001786" });
+  assert.deepEqual(bom.events, ["FAIL", "POST", "PASS", "RESET"]);
+  assert.deepEqual(bom.sounds.at(-1), ["/studio/audio/success.mp3", false]);
+});
+
+test("native validation during input does not trigger an alarm", () => {
   const native = scanPage();
-  native.invalid();
-  assert.deepEqual(native.events, ["FAIL"]);
+  assert.equal(native.invalid, undefined);
+  assert.deepEqual(native.events, []);
 });
 
 test("Tab-triggered submit restores input focus only after the fieldset is enabled", async () => {
@@ -183,6 +200,7 @@ test("network/server/malformed save outcomes never signal PASS or FAIL and keep 
     const page = scanPage(options);
     await page.submit({ sn: "SN1" });
     assert.deepEqual(page.events, ["POST", "UNKNOWN"]);
+    assert.deepEqual(page.sounds, []);
     assert.equal(page.feedback.type, "unknown");
     assert.match(page.feedback.message, /Periksa riwayat/);
   }

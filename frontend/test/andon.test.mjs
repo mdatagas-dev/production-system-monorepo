@@ -66,15 +66,19 @@ test("handshake, fragmented replies, green for 1 second then yellow, heartbeat, 
   assert.deepEqual(errors, []);
 });
 
-test("failure cancels yellow, ACK keeps red, and only next successful scan clears it", async (t) => {
+test("failure cancels yellow, buzzer stays active, and only next successful scan clears it", async (t) => {
   const { port, andon } = await connected(t);
   andon.result(true); await flush();
   t.mock.timers.tick(900);
   andon.result(false); await flush();
-  andon.acknowledge(); await flush();
+  const count = port.commands.length;
+  for (let i = 0; i < 4; i++) {
+    t.mock.timers.tick(3000); await flush();
+  }
+  assert.deepEqual(port.commands.slice(count), Array(4).fill("FAIL"));
   t.mock.timers.tick(1100); await flush();
   assert.equal(port.state, "FAIL");
-  assert.equal(port.commands.at(-1), "ACK");
+  assert.equal(port.commands.at(-1), "FAIL");
   andon.result(true); await flush();
   assert.equal(port.state, "PASS");
   t.mock.timers.tick(GREEN_MS); await flush();
@@ -96,7 +100,7 @@ test("new result invalidates an old in-flight PASS timer and queued results", as
 
 test("reconnect preserves red, but replaces stale green with yellow", async (t) => {
   const { port, andon } = await connected(t, "FAIL");
-  assert.deepEqual(port.commands, ["PING", "STATUS", "ACK"]);
+  assert.deepEqual(port.commands, ["PING", "STATUS", "FAIL"]);
   assert.equal(port.state, "FAIL");
   await andon.close(false);
   const other = device("PASS");
@@ -115,7 +119,7 @@ test("unknown save outcome cancels old green without clearing a red alarm", asyn
   andon.result(false); await flush();
   andon.unknown(); await flush();
   assert.equal(port.state, "FAIL");
-  assert.equal(port.commands.at(-1), "ACK");
+  assert.equal(port.commands.at(-1), "FAIL");
 });
 
 test("missing replies close session and never replay scan commands", async (t) => {

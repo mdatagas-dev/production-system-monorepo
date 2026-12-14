@@ -140,7 +140,6 @@ export function useAndon() {
 
   return { status, state, error, connect: () => connect(), disconnect,
     result: (passed) => active.current?.controller?.result(passed),
-    acknowledge: () => active.current?.controller?.acknowledge(),
     unknown: () => active.current?.controller?.unknown(),
   };
 }

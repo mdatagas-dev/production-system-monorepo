@@ -97,43 +97,15 @@ export default function ScanProdPage() {
     });
   };
 
-  const stopSound = () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    // Let the current playback finish once so a fast next scan still hears it.
-    audio.loop = false;
-  };
-
-  const playSuccessSound = () => {
-    const currentAudio = audioRef.current;
-    const isErrorAudio =
-      currentAudio?.src.endsWith("/audio/carton.mp3") ||
-      currentAudio?.src.endsWith("/audio/failed.mp3");
-
-    if (isErrorAudio) {
-      currentAudio.loop = false;
-      currentAudio.addEventListener(
-        "ended",
-        () => playSound("/audio/success.mp3", false),
-        { once: true },
-      );
-      return;
+  const showFeedback = (type, message) => {
+    if (type === "error") {
+      andon.result(false);
+      if (!audioRef.current?.loop) playSound("/audio/failed.mp3");
     }
-
-    playSound("/audio/success.mp3", false);
-  };
-
-  const showFeedback = (type, message, soundFile) => {
-    andon.result(type === "success");
-    if (type === "success") playSuccessSound();
-    else if (soundFile) playSound(soundFile);
     setFeedback({ id: ++feedbackIdRef.current, type, message });
   };
 
   const dismissFeedback = () => {
-    if (feedback && feedback.type !== "success") andon.acknowledge();
-    stopSound();
     setFeedback(null);
 
     // Fokus dikembalikan setelah dialog dilepas dari DOM.
@@ -204,7 +176,6 @@ export default function ScanProdPage() {
       showFeedback(
         "error",
         "SN CARTON tidak sama dengan SN UNIT",
-        "/audio/carton.mp3",
       );
       setLoading(false);
       return;
@@ -227,7 +198,6 @@ export default function ScanProdPage() {
           showFeedback(
             "error",
             `tidak sesuai bomlist ${key} : ${valueOfBomlist}`,
-            "/audio/failed.mp3",
           );
           setLoading(false);
           return;
@@ -267,13 +237,14 @@ export default function ScanProdPage() {
         showFeedback(
           "error",
           result?.error || "Scan ditolak",
-          "/audio/failed.mp3",
         );
         setLoading(false);
       } else {
         if (!result?.data?.id)
           throw new Error("Balasan penyimpanan tidak valid");
         saving = false;
+        andon.result(true);
+        playSound("/audio/success.mp3", false);
         showFeedback("success", result.message || "Data scan tersimpan");
         e.target.reset();
         setWeightCycle((value) => value + 1);
@@ -285,7 +256,6 @@ export default function ScanProdPage() {
       console.log("error submit:", error);
       if (saving) {
         andon.unknown();
-        playSound("/audio/failed.mp3");
         setFeedback({
           id: ++feedbackIdRef.current,
           type: "unknown",
@@ -296,7 +266,6 @@ export default function ScanProdPage() {
         showFeedback(
           "error",
           error?.message || "Gagal menyimpan data scan",
-          "/audio/failed.mp3",
         );
       }
       setLoading(false);
@@ -450,7 +419,6 @@ export default function ScanProdPage() {
           lastScan={lastscan}
           register={dataResult}
           onSubmit={handleSubmit}
-          onInvalid={() => andon.result(false)}
           loading={loading}
           weightRequired={!!weightSpec}
           weightCheck={
