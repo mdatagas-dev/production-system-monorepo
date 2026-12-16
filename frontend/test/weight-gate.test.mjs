@@ -23,7 +23,7 @@ function loadComponent(filename, mocks = {}) {
     require(id) {
       if (id === "react-dom") return { createPortal: (children, target) => { target.children = children; return null; } };
       if (id === "@/components/connectionLoading") return () => null;
-      if (id === "@/hooks/use-serial-scale") return { useSerialScale: () => mocks.scale || { status: "disconnected" } };
+      if (id === "@/hooks/use-serial-scale") return { useSerialScale: (options) => Object.assign(mocks.scale || { status: "disconnected" }, options) };
       if (id === "@/lib/fetchWithAuth") return mocks.fetch || (() => assert.fail("Rendering must not submit a weight check"));
       if (id === "@/lib/urlEndPoint") return "";
       if (id === "lucide-react") return { Scale: () => null, Unplug: () => null, Check: () => null, Save: () => null };
@@ -120,46 +120,48 @@ test("weight card explains an open port without a valid frame and surfaces seria
   assert.match(broken, /text-danger-ink/);
 });
 
-test("Submit accepts a nonzero live weight without unloading, retries unknown checks, and rejects invalid readings", async () => {
-  let reading = { raw: "ST,NT,+ 2.0000kg", value: 2, stable: false, receivedAt: performance.now() };
-  let version = 1, fail = true, changeDuringCheck = false;
-  const requests = [], gateRef = { current: null };
-  const scale = {
-    status: "reading", reading: { ...reading, value: 1 },
-    getReading: () => reading, getReadingVersion: () => version,
-  };
+test("Submit snapshots three spaced, nonconsecutive samples and retries the same check", async () => {
+  const requests = [], gateRef = {};
+  const scale = { status: "reading", getReading: () => scale.reading };
+  const start = performance.now() - 1600;
+  function send(ms, value) {
+    scale.reading = { raw: `US,NT,+ ${value.toFixed(4)}kg`, value, receivedAt: start + ms };
+    scale.onReading(scale.reading);
+  }
   const WeightGate = loadComponent("weightGate.jsx", {
     scale,
     fetch: async (_url, options) => {
       const request = JSON.parse(options.body);
       requests.push(request);
-      if (fail) { fail = false; throw new Error("Network interrupted"); }
-      if (changeDuringCheck) version++;
-      return { data: { id: request.request_id, verdict: "PASS", measured_kg: reading.value, created_at: new Date().toISOString() } };
+      if (requests.length === 1) throw new Error("Network interrupted");
+      send(1400, 5);
+      return { data: { id: request.request_id, verdict: "PASS", measured_kg: 2.5, created_at: new Date().toISOString() } };
     },
   });
   const html = renderToStaticMarkup(createElement(WeightGate, {
-    registration: { id: "registration", model: "AC TEST" },
+    registration: { id: "registration" },
     spec: { min: 1, max: 3, freshness_ms: 2000 }, gateRef, cycle: 0,
   }));
-  assert.match(html, /1\.0000 kg/);
-  await assert.rejects(gateRef.current.measurement(), /stabil dan terbaru/);
+  assert.match(html, /Sampel valid 0\/3/);
+  send(-500, 2);
+  send(0, 1);
+  send(100, 2);
+  send(200, 4);
+  send(400, 3);
+  await assert.rejects(gateRef.current.measurement(), /3 sampel/);
   assert.equal(requests.length, 0);
-  reading = { ...reading, stable: true };
+  send(600, 4);
+  send(800, 2.5);
+  send(1000, 4);
   await assert.rejects(gateRef.current.measurement(), /belum diketahui/);
-  const measurement = await gateRef.current.measurement();
+  const result = await gateRef.current.measurement();
   assert.deepEqual(requests[0], requests[1]);
-  assert.equal(measurement.measurement.raw, "ST,NT,+ 2.0000kg");
-  assert.equal((await gateRef.current.measurement()).weight_check_id, measurement.weight_check_id);
-  assert.equal(requests.length, 2, "scan retries reuse the verified audit ID");
-  reading = { ...reading, raw: "ST,NT,+ 2.5000kg", value: 2.5, receivedAt: performance.now() };
-  version++;
-  changeDuringCheck = true;
-  await assert.rejects(gateRef.current.measurement(), /Berat berubah/);
-  assert.notEqual(requests[2].request_id, requests[1].request_id);
-  reading = { ...reading, receivedAt: performance.now() - 2001 };
-  await assert.rejects(gateRef.current.measurement(), /stabil dan terbaru/);
-  assert.equal(requests.length, 3, "stale frames never reach the API");
+  assert.equal(result.measurement.raw, "US,NT,+ 2.5000kg");
+  assert.equal((await gateRef.current.measurement()).weight_check_id, result.weight_check_id);
+  assert.equal(requests.length, 2);
+  send(1450, 0);
+  send(1500, 2);
+  await assert.rejects(gateRef.current.measurement(), /3 sampel/);
 });
 
 test("missing weight never disables SN; only an in-flight submit disables the form", () => {

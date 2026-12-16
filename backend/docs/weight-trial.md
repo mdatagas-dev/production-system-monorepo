@@ -7,7 +7,7 @@ Each model-master row controls weighing with `use_scale`, `weight_min_kg`, and `
 1. Apply the committed migration with `npx prisma migrate deploy` and regenerate the client with `npx prisma generate`. No migration is applied automatically by this change.
 2. Deploy both backend and frontend. Required migrations: `20261029100000_add_weight_check` and `20261031000000_model_weight_settings`.
 3. In model master, edit the intended model/unit row, enable **Gunakan timbangan sebelum scan SN**, enter minimum/maximum kg, save. Reload the operator page.
-4. Test on the selected workstation. Limits are inclusive, 0–15 kg with up to four decimal places; both limits are required when enabled. Freshness is provisionally **1000 ms**. Confirmations expire after 60 seconds.
+4. Test on the selected workstation. Limits are inclusive, 0–15 kg with up to four decimal places; both limits are required when enabled. Samples must be less than **2000 ms** old at Submit. Confirmations expire after 60 seconds.
 
 Enabling a model applies to **all its registrations/stations**, including rework. Existing upload clients cannot bypass the gate: `/rdps/post` requires weight evidence for enabled models too. Disable weighing through model master and reload clients; saved audits are retained. Changing limits invalidates outstanding confirmations. No model is enabled automatically; for the earlier AN05CDG / IDU example, configure 0.1–0.3 kg explicitly.
 
@@ -17,11 +17,13 @@ Model create/edit APIs accept boolean `use_scale` or form strings `"true"`/`"fal
 
 ## Workflow
 
-Empty scale to stable zero, place item, confirm a fresh stable reading. Failed attempts are saved against registration, authenticated operator and subline, without SN. A PASS unlocks scan fields; a changed, stale, unstable or disconnected reading invalidates the confirmation. Hidden pages also require a new zero/load cycle. After saving, unload before the next item.
+Place the item and wait for 3/3. The browser takes the first new frame at least 200 ms after the previous sample and keeps up to ten. Three positive samples within inclusive limits in the last two seconds qualify, even with intervening misses. ST and US both count. Submit captures the latest qualifying value without averaging. Later fluctuations do not cancel the check. Nonpositive readings, serial errors, disconnects, hiding the page, successful saves and item changes clear the history. Unload between items.
 
-`POST /rdps/weight-check` accepts `{id_regist, request_id, measurement: {raw, age_ms}}`. UUID `request_id` is the idempotency key. Unknown outcomes retry the same payload/key.
+Deploy both clients and server together and refresh open tabs. Both POST endpoints require the same measurement snapshot for a PASS. The latest qualifying frame supplies `{raw, age_ms}`, with an additional `previous` array of the two preceding qualifying frames (oldest first), each with raw and age_ms at Submit. The server validates spacing, ages and limits.
 
-`POST /rdps/post` also requires `{weight_check_id, measurement: {raw, age_ms}}`. The backend checks the operator, registration/model/unit/station/spec, PASS, expiry, fresh stable frame and unchanged weight. Scan creation and one-time audit consumption share a transaction. Retrying the same check and scan fields returns the already-created scan. Audited scans cannot be edited or deleted through the existing endpoints.
+`POST /rdps/weight-check` accepts `{id_regist, request_id, measurement}`. UUID request_id identifies retries of the same snapshot.
+
+`POST /rdps/post` requires `{weight_check_id, measurement}`. The backend checks the operator, registration/model/unit/station/spec, PASS, expiry and matching selected weight. Scan creation and one-time audit consumption share a transaction. Retrying the same check and scan fields returns the already-created scan. Audited scans cannot be edited or deleted through the existing endpoints.
 
 ## Observed protocol
 
@@ -40,7 +42,7 @@ ST/US track stable/unstable; NT is net. Resolution 0.0005 kg, capacity 15 kg. Un
 
 ## Boundaries
 
-Browser-provided raw frames, ages and adapter identity are **not authenticated hardware evidence**. Server validation cannot prove physical freshness, tare changes or that a different same-weight item was loaded. Zero-before-next-item is a workstation safeguard, not tamper-proof. Subline identifies the logical station; no physical scale asset identity is provisioned yet. Calibration and final freshness approval remain plant responsibilities. No manual entry or override.
+Browser-provided raw frames, ages and adapter identity are **not authenticated hardware evidence**. Server validation cannot prove physical freshness, tare changes or that a different same-weight item was loaded. The browser does not enforce unloading before a new cycle. Subline identifies the logical station; no physical scale asset identity is provisioned yet. Calibration and final freshness approval remain plant responsibilities. No manual entry or override.
 
 ## Checks
 
@@ -48,4 +50,4 @@ Backend: `node --test test/weight-check.test.js`. Optional disposable migrated D
 
 Frontend: `node --test test/scale-parser.test.mjs test/serial-session.test.mjs`.
 
-Workstation acceptance with configured 0.1–0.3 kg limits: 0.0995 kg and 0.3005 kg remain locked; 0.1000 kg and 0.3000 kg pass. Unstable/stale/unplugged/hidden states block scan. Confirm out-of-range attempts have no SN, same request retries do not duplicate, one passing check cannot save two items, and next item requires unloading. Verify a different model with scale off needs no weight check.
+Workstation acceptance with configured 0.1–0.3 kg limits: 0.0995 kg and 0.3005 kg remain locked; 0.1000 kg and 0.3000 kg pass. Test three US readings followed by an out-of-range reading. Stale/unplugged/hidden states block scan. Confirm out-of-range attempts have no SN, same request retries do not duplicate, one passing check cannot save two items, and each new cycle starts with an empty buffer. Verify a different model with scale off needs no weight check.

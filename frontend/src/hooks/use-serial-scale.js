@@ -41,7 +41,7 @@ function rememberScalePort(port, ports) {
   } catch { /* A storage failure must not interrupt an open scale connection. */ }
 }
 
-export function useSerialScale({ onBytes, onConnect, autoConnect = false, settings }) {
+export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = false, settings }) {
   const active = useRef(null);
   const selectedPort = useRef(null);
   const paused = useRef(false);
@@ -50,7 +50,7 @@ export function useSerialScale({ onBytes, onConnect, autoConnect = false, settin
   const mounted = useRef(false);
   const readingRef = useRef(null);
   const readingVersion = useRef(0);
-  const callbacks = useRef({ onBytes, onConnect });
+  const callbacks = useRef({ onBytes, onConnect, onReading });
   const [status, setStatus] = useState("disconnected");
   const [error, setError] = useState("");
   const [frameError, setFrameError] = useState("");
@@ -59,18 +59,19 @@ export function useSerialScale({ onBytes, onConnect, autoConnect = false, settin
 
   const clearReading = () => {
     readingRef.current = null;
+    callbacks.current.onReading?.(null);
     readingVersion.current++;
     if (mounted.current) setReading(null);
   };
 
-  useEffect(() => { callbacks.current = { onBytes, onConnect }; });
+  useEffect(() => { callbacks.current = { onBytes, onConnect, onReading }; });
   useEffect(() => {
     mounted.current = true;
     if (!window.isSecureContext || !("serial" in navigator)) setStatus("unsupported");
     const refresh = setInterval(() => {
       setReading(readingRef.current);
       setNow(performance.now());
-    }, 250);
+    }, 200);
     return () => {
       mounted.current = false;
       clearInterval(refresh);
@@ -113,6 +114,7 @@ export function useSerialScale({ onBytes, onConnect, autoConnect = false, settin
         if (!current()) return;
         if (readingRef.current?.raw !== next.raw) readingVersion.current++;
         readingRef.current = next;
+        callbacks.current.onReading?.(next);
         setError("");
         setFrameError("");
       }, (cause) => {

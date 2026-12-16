@@ -27,21 +27,27 @@ test("specifications come from any model/unit master; missing or duplicate rows 
     rows = [{ id: "master", use_scale: false }];
     assert.equal(await getWeightSpec(db, registration), null);
     rows = [{ id: "master", use_scale: true, weight_min_kg: "0.1000", weight_max_kg: "0.3000" }];
-    assert.deepEqual(await getWeightSpec(db, registration), { revision: "master:0.1:0.3", min: 0.1, max: 0.3, unit: "kg", freshness_ms: 1000 });
+    assert.deepEqual(await getWeightSpec(db, registration), { revision: "master:0.1:0.3", min: 0.1, max: 0.3, unit: "kg", freshness_ms: 2000 });
     rows.push({ ...rows[0], id: "duplicate" });
     await assert.rejects(getWeightSpec(db, registration), { status: 409 });
     rows = [];
   }
 });
 
-test("limits gate stable, fresh signed weights at inclusive boundaries", () => {
+test("three fresh ST or US samples pass at inclusive boundaries", () => {
     const registration = { model: "ANY", unit_type: null, userid: "operator" };
-    const spec = { min: 0.1, max: 0.3, freshness_ms: 1000 };
+    const spec = { min: 0.1, max: 0.3, freshness_ms: 2000 };
+    const previous = [1400, 1200].map(age_ms => ({ raw: "US,NT,+ 0.2000kg", age_ms }));
+    assert.equal(evaluateWeight({ raw: "US,NT,+ 0.1500kg", age_ms: 1000, previous }, spec).value, 0.15);
+    for (const age_ms of [1201, 2000]) {
+      assert.throws(() => evaluateWeight({ raw: "ST,NT,+ 0.1500kg", age_ms: 1000,
+        previous: [{ ...previous[0], age_ms }, previous[1]] }, spec));
+    }
     for (const [weight, verdict] of [["0.0995", "FAIL"], ["0.1000", "PASS"], ["0.3000", "PASS"], ["0.3005", "FAIL"]]) {
-      assert.equal(evaluateWeight({ raw: `ST,NT,+ ${weight}kg`, age_ms: 1000 }, spec).verdict, verdict);
+      assert.equal(evaluateWeight({ raw: `ST,NT,+ ${weight}kg`, age_ms: 1000, previous }, spec).verdict, verdict);
     }
     assert.equal(evaluateWeight({ raw: "ST,NT,- 0.0015kg", age_ms: 0 }, spec).verdict, "FAIL");
-    for (const input of [null, { raw: "US,NT,+ 0.2000kg", age_ms: 0 }, { raw: "ST,NT,+ 0.2000kg", age_ms: 1001 }, { raw: "ST,NT,+ 0.2001kg", age_ms: 0 }, { raw: "ST,NT,+ 0.2000kg", age_ms: -1 }]) {
+    for (const input of [null, { raw: "US,NT,+ 0.2000kg", age_ms: 0 }, { raw: "ST,NT,+ 0.2000kg", age_ms: 2001 }, { raw: "ST,NT,+ 0.2001kg", age_ms: 0 }, { raw: "ST,NT,+ 0.2000kg", age_ms: -1 }]) {
       assert.throws(() => evaluateWeight(input, spec));
     }
     assert.throws(() => canWeigh({ id: "other" }, registration));
@@ -91,7 +97,7 @@ test("model-master HTTP flow saves failures, consumes one PASS and rejects bypas
       subline: `WEIGHT-TEST-${randomUUID()}`, order_number: "WEIGHT-TEST", sn: "UNIT",
     } });
     const raw = "ST,NT,+ 0.2000kg";
-    const measurement = { raw, age_ms: 0 };
+    const measurement = { raw, age_ms: 0, previous: [400, 200].map(age_ms => ({ raw, age_ms })) };
     const failed = await request("weight-check", { id_regist: registration.id, request_id: randomUUID(), measurement: { raw: "ST,NT,+ 0.3005kg", age_ms: 0 } });
     assert.equal(failed.body.data.verdict, "FAIL");
     assert.equal(failed.body.data.sn, null);
@@ -104,7 +110,7 @@ test("model-master HTTP flow saves failures, consumes one PASS and rejects bypas
     assert.equal((await request("weight-check", payload)).body.data.id, pass.body.data.id);
     assert.equal((await request("weight-check", { ...payload, measurement: { raw: "ST,NT,+ 0.2500kg", age_ms: 0 } })).status, 409);
     assert.equal((await request("post", { ...scan, weight_check_id: pass.body.data.id, measurement: { raw: "ST,NT,+ 0.2500kg", age_ms: 0 } })).status, 400);
-    assert.equal((await request("post", { ...scan, weight_check_id: pass.body.data.id, measurement: { raw, age_ms: 1001 } })).status, 400);
+    assert.equal((await request("post", { ...scan, weight_check_id: pass.body.data.id, measurement: { raw, age_ms: 2001 } })).status, 400);
     assert.equal((await request("post", { ...scan, weight_check_id: pass.body.data.id, measurement: { raw: "US,NT,+ 0.2000kg", age_ms: 0 } })).status, 400);
     const expired = await request("weight-check", { ...payload, request_id: randomUUID() });
     await prisma.weight_check.update({ where: { id: expired.body.data.id }, data: { created_at: new Date(Date.now() - 61000) } });

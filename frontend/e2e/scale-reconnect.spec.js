@@ -11,7 +11,7 @@ test("scale reconnects after refresh without a chooser and respects manual disco
         increment("scale.opens");
         this.readable = new ReadableStream({
           start: controller => {
-            this.timer = setInterval(() => controller.enqueue(new TextEncoder().encode("ST,NT,+ 10.0000kg\r\n")), 100);
+            this.timer = setInterval(() => controller.enqueue(new TextEncoder().encode("US,NT,+ 10.0000kg\r\n")), 100);
           },
           cancel: () => clearInterval(this.timer),
         });
@@ -33,12 +33,13 @@ test("scale reconnects after refresh without a chooser and respects manual disco
   });
   await page.route("**/rdps/scan", route => route.fulfill({ json: {
     validation: { id: "reg-reconnect", sn: "UNIT", model: "TAC", unit_type: "IDU", order_number: "ORDER-1", subline: "LINE 1", plan: 100 },
-    total: 0, last: null, bomlist: [], weight_spec: { min: 9, max: 11, unit: "kg", freshness_ms: 1000, revision: 1 },
+    total: 0, last: null, bomlist: [], weight_spec: { min: 9, max: 11, unit: "kg", freshness_ms: 2000, revision: 1 },
   } }));
   await page.goto("/studio/manage/scannings/scan/reg-reconnect");
   await page.getByRole("button", { name: "Hubungkan timbangan", exact: true }).click();
   const weight = page.getByRole("region", { name: "Cek berat" }).getByRole("status");
   await expect(weight).toHaveText("10.0000 kg");
+  await expect(page.getByText("Sampel valid 3/3 · Siap disimpan")).toBeVisible();
   for (const opens of [2, 3]) {
     await page.reload();
     await expect(page.getByRole("button", { name: "Putuskan timbangan", exact: true })).toBeVisible();

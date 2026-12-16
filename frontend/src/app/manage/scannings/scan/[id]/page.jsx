@@ -213,7 +213,7 @@ export default function ScanProdPage() {
         : null;
       if (weightSpec && !measurement)
         throw new Error(
-          "Berat belum tersedia. Hubungkan timbangan dan tunggu berat stabil.",
+          "Berat belum tersedia. Hubungkan timbangan dan tunggu 3 sampel valid.",
         );
       const endPoint = `${apiBaseUrl}/rdps/post`;
       saving = true;

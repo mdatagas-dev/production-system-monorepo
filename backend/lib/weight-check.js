@@ -62,32 +62,47 @@ async function getWeightSpec(db, registration) {
     min: settings.weight_min_kg,
     max: settings.weight_max_kg,
     unit: "kg",
-    freshness_ms: 1000,
+    freshness_ms: 2000,
   };
 }
 
-function evaluateWeight(input, spec) {
+function evaluateFrame(input, spec) {
   if (
     !input ||
     typeof input.raw !== "string" ||
     input.raw.length > 64 ||
     !Number.isFinite(input.age_ms) ||
     input.age_ms < 0 ||
-    input.age_ms > spec.freshness_ms
+    input.age_ms >= spec.freshness_ms
   ) {
     reject("Berat tidak tersedia atau kedaluwarsa; timbang ulang");
   }
   // Browser-provided frames are not authenticated hardware evidence.
-  const match = /^ST,NT,([+-]) (\d{1,2})\.(\d{4})kg$/.exec(input.raw);
-  if (!match) reject("Berat harus stabil dalam format net kg yang didukung");
+  const match = /^(?:ST|US),NT,([+-]) (\d{1,2})\.(\d{4})kg$/.exec(input.raw);
+  if (!match) reject("Format berat net kg tidak didukung");
   const ticks = Number(match[2]) * 10000 + Number(match[3]);
   if (ticks > 150000 || ticks % 5 !== 0)
     reject("Berat melebihi kapasitas atau resolusi timbangan");
   const value = (ticks / 10000) * (match[1] === "-" ? -1 : 1);
   return {
     value,
-    verdict: value >= spec.min && value <= spec.max ? "PASS" : "FAIL",
+    verdict: value > 0 && value >= spec.min && value <= spec.max ? "PASS" : "FAIL",
   };
+}
+
+function evaluateWeight(input, spec) {
+  const result = evaluateFrame(input, spec);
+  if (result.verdict === "FAIL") return result;
+  if (!Array.isArray(input.previous) || input.previous.length !== 2)
+    reject("Diperlukan 3 sampel berat dalam batas");
+  let newer = input;
+  for (const frame of [...input.previous].reverse()) {
+    if (evaluateFrame(frame, spec).verdict !== "PASS" ||
+        frame.age_ms - newer.age_ms < 200 - 1e-6)
+      reject("Sampel berat di luar batas atau terlalu berdekatan");
+    newer = frame;
+  }
+  return result;
 }
 
 const canWeigh = (user, registration) => {

@@ -27,10 +27,29 @@ export default function WeightGate({
 }) {
   const { lang = "id" } =
     (typeof useLanguage === "function" ? useLanguage() : null) || {};
-  const scale = useSerialScale({ autoConnect: true, settings: scaleSettings });
   const verified = useRef(null);
   const pending = useRef(null);
   const generation = useRef(0);
+  const samples = useRef([]);
+  const reset = () => {
+    samples.current = [];
+    generation.current++;
+    verified.current = null;
+    pending.current = null;
+  };
+  const scale = useSerialScale({
+    autoConnect: true,
+    settings: scaleSettings,
+    onReading(frame) {
+      if (!frame || frame.value <= 0 || document.hidden) {
+        reset();
+        return;
+      }
+      const last = samples.current.at(-1);
+      if (last && frame.receivedAt - last.receivedAt < 200) return;
+      samples.current = [...samples.current.slice(-9), frame];
+    },
+  });
   const connected = scale.status === "reading";
   const connecting = ["connecting", "reconnecting"].includes(scale.status);
   // Port terbuka ≠ data masuk; gagal parse/frame harus terlihat di card.
@@ -50,18 +69,11 @@ export default function WeightGate({
         : lang === "en"
           ? "Connect scale"
           : "Hubungkan timbangan";
-  const current = () => {
-    const reading = scale.getReading();
-    if (
-      document.hidden ||
-      scale.status !== "reading" ||
-      !reading ||
-      !reading.stable ||
-      performance.now() - reading.receivedAt > spec.freshness_ms
-    )
-      return null;
-    return reading;
-  };
+  const validSamples = (now) => samples.current.filter(
+    (frame) => now - frame.receivedAt < 2000 &&
+      frame.value >= spec.min && frame.value <= spec.max,
+  ).slice(-3);
+  const count = connected ? validSamples(performance.now()).length : 0;
   const unit = spec.unit || "kg";
   // Tolerance tidak dikirim backend; turunan dari rentang batas (lihat docs/history).
   const round4 = (value) => Math.round(Number(value) * 10000) / 10000;
@@ -78,30 +90,31 @@ export default function WeightGate({
     },
   ];
   useEffect(() => {
-    generation.current++;
-    verified.current = null;
-    pending.current = null;
+    reset();
+    return reset;
   }, [cycle]);
   useEffect(() => {
-    const hide = () => {
-      if (document.hidden) {
-        generation.current++;
-        verified.current = null;
-        pending.current = null;
-      }
-    };
-    document.addEventListener("visibilitychange", hide);
-    return () => document.removeEventListener("visibilitychange", hide);
+    document.addEventListener("visibilitychange", reset);
+    return () => document.removeEventListener("visibilitychange", reset);
   }, []);
   gateRef.current = {
     async measurement() {
-      const reading = current();
-      if (!reading) {
-        throw new Error(
-          "Tunggu berat stabil dan terbaru sebelum Submit.",
-        );
+      const now = performance.now();
+      const valid = validSamples(now);
+      if (!connected || document.hidden || !scale.getReading() || valid.length < 3) {
+        throw new Error(lang === "en"
+          ? "Wait for 3 in-range samples within 2 seconds."
+          : "Tunggu 3 sampel dalam batas berat selama 2 detik terakhir.");
       }
-      const version = scale.getReadingVersion();
+      const reading = valid.at(-1);
+      const version = reading.receivedAt;
+      const measurement = {
+        raw: reading.raw,
+        age_ms: now - reading.receivedAt,
+        previous: valid.slice(0, 2).map(({ raw, receivedAt }) => ({
+          raw, age_ms: now - receivedAt,
+        })),
+      };
       const attemptGeneration = generation.current;
       let check = verified.current;
       if (
@@ -115,10 +128,7 @@ export default function WeightGate({
             request: {
               id_regist: registration.id,
               request_id: crypto.randomUUID(),
-              measurement: {
-                raw: reading.raw,
-                age_ms: performance.now() - reading.receivedAt,
-              },
+              measurement,
             },
           };
         }
@@ -139,28 +149,16 @@ export default function WeightGate({
           throw new Error("Berat di luar batas. Timbang ulang sebelum Submit.");
         check = { ...result.data, readingVersion: version };
       }
-      const latest = current();
       if (
-        !latest ||
-        generation.current !== attemptGeneration ||
-        version !== scale.getReadingVersion() ||
+        generation.current !== attemptGeneration || document.hidden ||
+        !scale.getReading() ||
         !(Date.now() - Date.parse(check.created_at) <= 60000) ||
-        latest.value !== Number(check.measured_kg) ||
-        latest.value < spec.min ||
-        latest.value > spec.max
+        reading.value !== Number(check.measured_kg)
       ) {
-        throw new Error(
-          "Berat berubah atau tidak lagi valid. Tunggu berat stabil, lalu Submit ulang.",
-        );
+        throw new Error("Penimbangan tidak lagi valid. Silakan Submit ulang.");
       }
       verified.current = check;
-      return {
-        weight_check_id: check.id,
-        measurement: {
-          raw: latest.raw,
-          age_ms: performance.now() - latest.receivedAt,
-        },
-      };
+      return { weight_check_id: check.id, measurement };
     },
   };
 
@@ -212,6 +210,10 @@ export default function WeightGate({
                   : lang === "en"
                     ? "Waiting for scale"
                     : "Menunggu timbangan"}
+            </p>
+            <p className="mt-2 text-sm text-ink-soft">
+              {lang === "en" ? "Valid samples" : "Sampel valid"} {count}/3
+              {count === 3 && (lang === "en" ? " · Ready to save" : " · Siap disimpan")}
             </p>
             {serialIssue ? (
               <p role="alert" className="mt-2 text-sm text-danger-ink">
