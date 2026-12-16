@@ -3,15 +3,14 @@ const test = require("node:test");
 const { getWeightSpec, modelWeightSettings, evaluateWeight, canWeigh } = require("../lib/weight-check");
 
 test("model settings validate limits and preserve omitted fields", () => {
-  assert.deepEqual(modelWeightSettings({}), { use_scale: false, weight_min_kg: null, weight_max_kg: null });
-  const settings = { use_scale: true, weight_min_kg: 0.1, weight_max_kg: 0.3 };
+  assert.deepEqual(modelWeightSettings({}), { weight_min_kg: null, weight_max_kg: null });
+  const settings = { weight_min_kg: 0.1, weight_max_kg: 0.3 };
   assert.deepEqual(modelWeightSettings({ use_scale: "true", weight_min_kg: "0.1000", weight_max_kg: "0.3000" }), settings);
   assert.deepEqual(modelWeightSettings({}, settings), settings);
-  assert.deepEqual(modelWeightSettings({ use_scale: "false" }, settings), { ...settings, use_scale: false });
+  assert.deepEqual(modelWeightSettings({ use_scale: "false" }, settings), settings);
   assert.equal(modelWeightSettings({ weight_min_kg: null }, { ...settings, use_scale: false }).weight_min_kg, null);
   for (const body of [
-    { use_scale: null }, { use_scale: 1 }, { use_scale: "yes" }, { use_scale: true },
-    { ...settings, weight_min_kg: null }, { ...settings, weight_min_kg: 0.4 },
+    { ...settings, weight_min_kg: 0.4 },
     ...[-1, 15.0001, 0.10001, Infinity, NaN, "bad", " ", true, {}].map((weight_min_kg) => ({ weight_min_kg })),
   ]) assert.throws(() => modelWeightSettings(body), { status: 400 });
 });
@@ -21,12 +20,14 @@ test("specifications come from any model/unit master; missing or duplicate rows 
   let query;
   const db = { model: { findMany: async (input) => { query = input; return rows; } } };
   for (const unit_type of ["IDU", "ODU", "PORTABLE", null]) {
-    const registration = { model: " Arbitrary-Model ", unit_type };
+    const registration = { model: " Arbitrary-Model ", unit_type, use_scale: true };
     await assert.rejects(getWeightSpec(db, registration), { status: 409 });
-    assert.deepEqual(query, { where: { model: { equals: "Arbitrary-Model", mode: "insensitive" }, unit_type }, take: 2 });
+    assert.deepEqual(query, { where: { deleted_at: null, model: { equals: "Arbitrary-Model", mode: "insensitive" }, unit_type }, take: 2 });
     rows = [{ id: "master", use_scale: false }];
-    assert.equal(await getWeightSpec(db, registration), null);
-    rows = [{ id: "master", use_scale: true, weight_min_kg: "0.1000", weight_max_kg: "0.3000" }];
+    await assert.rejects(getWeightSpec(db, registration), { status: 400 });
+    rows = [{ id: "master", use_scale: false, weight_min_kg: "0.1000", weight_max_kg: "0.3000" }];
+    assert.equal(await getWeightSpec(db, { ...registration, use_scale: false }), null);
+    await assert.rejects(getWeightSpec(db, { ...registration, use_scale: "false" }), { status: 400 });
     assert.deepEqual(await getWeightSpec(db, registration), { revision: "master:0.1:0.3", min: 0.1, max: 0.3, unit: "kg", freshness_ms: 2000 });
     rows.push({ ...rows[0], id: "duplicate" });
     await assert.rejects(getWeightSpec(db, registration), { status: 409 });
@@ -81,20 +82,19 @@ test("model-master HTTP flow saves failures, consumes one PASS and rejects bypas
     const created = await request("post", modelData, "POST", "model");
     assert.equal(created.status, 200, JSON.stringify(created.body));
     master = created.body.data;
-    assert.equal(master.use_scale, false);
-    assert.equal((await request(`edit/${master.id}`, { ...modelData, use_scale: true }, "PUT", "model")).status, 400);
+    assert.equal(master.use_scale, undefined);
     const enabled = await request(`edit/${master.id}`, {
       ...modelData, use_scale: "true", weight_min_kg: "0.1000", weight_max_kg: "0.3000",
     }, "PUT", "model");
     assert.equal(enabled.status, 201, JSON.stringify(enabled.body));
-    assert.equal(enabled.body.use_scale, true);
+    assert.equal(enabled.body.use_scale, undefined);
     const preserved = await request(`edit/${master.id}`, modelData, "PUT", "model");
-    assert.equal(preserved.body.use_scale, true);
+    assert.equal(preserved.body.use_scale, undefined);
     assert.equal(Number(preserved.body.weight_min_kg), 0.1);
     assert.equal((await request("post", { ...modelData, use_scale: false }, "POST", "model")).status, 400);
     registration = await prisma.registscan.create({ data: {
-      model: master.model, unit_type: master.unit_type, userid: operator,
-      subline: `WEIGHT-TEST-${randomUUID()}`, order_number: "WEIGHT-TEST", sn: "UNIT",
+      model: master.model, unit_type: master.unit_type, userid: operator, use_scale: true,
+      subline: `WEIGHT-TEST-${randomUUID()}`, order_number: "WEIGHT-TEST", sn: "UNIT0",
     } });
     const raw = "ST,NT,+ 0.2000kg";
     const measurement = { raw, age_ms: 0, previous: [400, 200].map(age_ms => ({ raw, age_ms })) };
@@ -130,10 +130,18 @@ test("model-master HTTP flow saves failures, consumes one PASS and rejects bypas
     const changed = await request("weight-check", { ...payload, request_id: randomUUID() });
     await prisma.model.update({ where: { id: master.id }, data: { weight_max_kg: 0.25 } });
     assert.equal((await request("post", { ...scan, sn: "UNIT2", weight_check_id: changed.body.data.id })).status, 400);
-    await prisma.model.update({ where: { id: master.id }, data: { use_scale: false } });
+    await prisma.registscan.update({ where: { id: registration.id }, data: { use_scale: false } });
     assert.equal((await request("weight-check", { ...payload, request_id: randomUUID() })).status, 409);
     assert.equal((await request("post", { ...scan, sn: "UNIT2", weight_check_id: changed.body.data.id })).status, 409);
     assert.equal((await request("post", { id_regist: registration.id, sn: "UNIT2" })).status, 201);
+    await prisma.registscan.update({ where: { id: registration.id }, data: { use_scale: true, sn: null, sn_motor: "M000" } });
+    const motorCheck = await request("weight-check", { ...payload, request_id: randomUUID() });
+    const motorScan = { id_regist: registration.id, sn_motor: "M001", measurement, weight_check_id: motorCheck.body.data.id };
+    const motorSaved = await request("post", motorScan);
+    assert.equal(motorSaved.status, 201, JSON.stringify(motorSaved.body));
+    assert.equal(motorSaved.body.data.sn, null);
+    assert.equal((await request("post", motorScan)).body.data.id, motorSaved.body.data.id);
+    assert.equal((await request("post", { ...motorScan, sn_motor: "M002" })).status, 409);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     if (registration) {

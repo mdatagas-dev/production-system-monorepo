@@ -26,6 +26,7 @@ let cachedModel = null;
 const isDetailMeta = (key) =>
   key === "index" ||
   key === "id" ||
+  key === "use_scale" ||
   key === "linkimage" ||
   key === "timestamps" ||
   /_at$/.test(key);
@@ -38,7 +39,6 @@ const DETAIL_ORDER = [
   "product",
   "unit_type",
   "pk",
-  "use_scale",
   "weight_min_kg",
   "weight_max_kg",
 ];
@@ -48,7 +48,6 @@ const DETAIL_LABELS = {
   product: "Product",
   unit_type: "Unit Type",
   pk: "PK",
-  use_scale: "Use Scale",
   weight_min_kg: "Minimum Weight (kg)",
   weight_max_kg: "Maximum Weight (kg)",
 };

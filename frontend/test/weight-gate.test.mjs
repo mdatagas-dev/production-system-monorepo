@@ -21,6 +21,7 @@ function loadComponent(filename, mocks = {}) {
     performance: mocks.performance || performance,
     crypto,
     require(id) {
+      if (id === "@/lib/scanTemplate.mjs") return require("../src/lib/scanTemplate.mjs");
       if (id === "react-dom") return { createPortal: (children, target) => { target.children = children; return null; } };
       if (id === "@/components/connectionLoading") return () => null;
       if (id === "@/hooks/use-serial-scale") return { useSerialScale: (options) => Object.assign(mocks.scale || { status: "disconnected" }, options) };
@@ -207,7 +208,7 @@ test("only first displayed input has autofocus in FormRecord", () => {
     loading: false,
   }));
   const snMatchEmpty = htmlWithoutSn.match(/<input[^>]*name="sn"[^>]*>/);
-  assert.ok(snMatchEmpty && !/autofocus/i.test(snMatchEmpty[0]), "hidden sn should not have autofocus");
+  assert.equal(snMatchEmpty, null, "inactive SN must not be submitted");
   const pcbMatch = htmlWithoutSn.match(/<input[^>]*name="pcb_idu"[^>]*>/);
   assert.ok(pcbMatch && /autofocus/i.test(pcbMatch[0]), "first visible input (pcb_idu) should have autofocus");
 });

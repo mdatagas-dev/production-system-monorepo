@@ -1,19 +1,14 @@
-# Model-master weight checks
+# Registration weight checks
 
-Each model-master row controls weighing with `use_scale`, `weight_min_kg`, and `weight_max_kg`. Any model/unit type can enable it, including models with no unit type. Existing models default to scale off. There is no environment switch or hardcoded product restriction.
+Set minimum and maximum kg in the model master. Select **Gunakan timbangan** when creating or editing an individual scan registration. Registrations for the same model can use different settings, including on different lines. Every scan field, including the unit SN, is enabled only when the registration contains a barcode sample. Empty values, whitespace and a single dash disable a field. Active fields require a matching length. At least one barcode is required. Component-only scans use a null SN and check duplicates within their registration. Packing checks by unit SN only cover registrations configured to collect that SN.
 
 ## Deployment
 
-1. Apply the committed migration with `npx prisma migrate deploy` and regenerate the client with `npx prisma generate`. No migration is applied automatically by this change.
-2. Deploy both backend and frontend. Required migrations: `20261029100000_add_weight_check` and `20261031000000_model_weight_settings`.
-3. In model master, edit the intended model/unit row, enable **Gunakan timbangan sebelum scan SN**, enter minimum/maximum kg, save. Reload the operator page.
-4. Test on the selected workstation. Limits are inclusive, 0–15 kg with up to four decimal places; both limits are required when enabled. Samples must be less than **2000 ms** old when the weight locks. Confirmations expire after 60 seconds.
+1. Apply the committed migrations including `20261216090000_registration_scale` and `20261216093000_optional_scan_sn` and regenerate Prisma Client before running the updated backend. Deploy the matching frontend.
+2. New and existing registrations default to weighing off. Review active registrations and explicitly enable the ones that require weighing. The historical model flag is retained for rollback and ignored by the updated application. Existing weight checks remain unchanged.
+3. Reload operator pages after editing a registration. Limits are inclusive, 0–15 kg with up to four decimal places. Samples must be less than 2000 ms old when the weight locks. Confirmations expire after 60 seconds.
 
-Enabling a model applies to **all its registrations/stations**, including rework. Existing upload clients cannot bypass the gate: `/rdps/post` requires weight evidence for enabled models too. Disable weighing through model master and reload clients; saved audits are retained. Changing limits invalidates outstanding confirmations. No model is enabled automatically; for the earlier AN05CDG / IDU example, configure 0.1–0.3 kg explicitly.
-
-Registration model name (case-insensitive) and exact unit type must identify one master row. Missing or duplicate matches block summary/scan/check requests rather than silently disabling weighing. Repair these master-data issues before rollout. Models with scale off retain the normal scan flow.
-
-Model create/edit APIs accept boolean `use_scale` or form strings `"true"`/`"false"`, plus numeric or numeric-string limits. Omitted settings are preserved on edit. Disabled rows may retain their limits; send `null` or `""` to clear them.
+Registration create and edit accept boolean `use_scale`. Omission preserves the saved flag on edit. Enabling requires a single active model matching the name and unit type, with both limits set. The scan summary, weight check and save routes use the persisted registration setting, including for imports and rework. Changing model limits invalidates outstanding confirmations. Missing limits block enabled registrations until corrected.
 
 ## Workflow
 
@@ -50,4 +45,4 @@ Backend: `node --test test/weight-check.test.js`. Optional disposable migrated D
 
 Frontend: `node --test test/scale-parser.test.mjs test/serial-session.test.mjs`.
 
-Workstation acceptance with configured 0.1–0.3 kg limits: 0.0995 kg and 0.3005 kg remain locked; 0.1000 kg and 0.3000 kg pass. Test three US readings followed by an out-of-range reading. Stale/unplugged/hidden states block scan. Confirm out-of-range attempts have no SN, same request retries do not duplicate, one passing check cannot save two items, and each new cycle starts with an empty buffer. Verify a different model with scale off needs no weight check.
+Workstation acceptance with configured 0.1–0.3 kg limits: 0.0995 kg and 0.3005 kg remain locked; 0.1000 kg and 0.3000 kg pass. Test three US readings followed by an out-of-range reading. Stale/unplugged/hidden states block scan. Confirm out-of-range attempts have no SN, same request retries do not duplicate, one passing check cannot save two items, and each new cycle starts with an empty buffer. Verify a second registration of the same model with scale off needs no weight check.

@@ -25,7 +25,7 @@ test("production and rework share the scan APIs with separate storage", {
   const base = {
     model: modelName, unit_type: "IDU", order_number: modelName,
     po_number: modelName, subline: "IDU ASSY INPUT", userid: userId,
-    shift: hour >= 7 && hour < 16 ? "1" : "2", plan: 3, sn: "UNIT",
+    shift: hour >= 7 && hour < 16 ? "1" : "2", plan: 3, sn: "UNIT0",
   };
   const { serializeWibTimestamps } = require("../lib/datetime");
   const app = express();
@@ -80,16 +80,33 @@ test("production and rework share the scan APIs with separate storage", {
           ...base, is_rework: invalid,
         })).status, 400);
       }
-      rework = await create({ is_rework: true, subline: "IDU PACKING OUTPUT" });
+      rework = await create({ is_rework: true, subline: "IDU PACKING OUTPUT", pcb_idu: "PCB0" });
       assert.equal(rework.is_rework, true);
       for (const registration of [normal, rework]) {
         assert.equal((await request(`/registscan/edit/${registration.id}`, "PUT", {
           ...base, is_rework: !registration.is_rework,
         })).status, 409);
         assert.equal((await request(`/registscan/edit/${registration.id}`, "PUT", {
-          ...base, subline: registration.subline, is_rework: registration.is_rework,
+          ...base, subline: registration.subline, is_rework: registration.is_rework, pcb_idu: registration.pcb_idu,
         })).status, 200);
       }
+    });
+
+    await t.test("weighing follows each registration independently of model and line", async () => {
+      assert.equal(normal.use_scale, false);
+      for (const use_scale of [true, "false", null]) {
+        assert.equal((await request("/registscan/post", "POST", { ...base, use_scale })).status, 400);
+      }
+      await prisma.model.update({ where: { id: master.id }, data: { weight_min_kg: 0.1, weight_max_kg: 0.3 } });
+      const packing = await create({ subline: "LINE IDU PACKING INPUT", use_scale: true });
+      const summary = async (id) => (await request("/rdps/scan", "GET", undefined, { idregist: id })).body;
+      assert.equal((await summary(normal.id)).weight_spec, null);
+      assert.equal((await summary(packing.id)).weight_spec.min, 0.1);
+      assert.equal((await scan(packing, { sn: "UNIT1" })).status, 400);
+      const edit = (changes) => request(`/registscan/edit/${packing.id}`, "PUT", { ...base, subline: packing.subline, ...changes });
+      assert.equal((await edit({})).body.result.use_scale, true);
+      assert.equal((await edit({ use_scale: false })).body.result.use_scale, false);
+      assert.equal((await summary(packing.id)).weight_spec, null);
     });
 
     await t.test("normal scans retain duplicate rules and ignore client mode", async () => {
@@ -109,10 +126,10 @@ test("production and rework share the scan APIs with separate storage", {
         abs(extract(epoch FROM (timestamps - timezone('Asia/Jakarta', CURRENT_TIMESTAMP)))) < 10 AS correct
         FROM rework_data WHERE id = ${repeat.body.data.id}::uuid`;
       assert.equal(timestamp[0].correct, true);
-      const fresh = await scan(rework, { sn: "UNIT2" });
+      const fresh = await scan(rework, { sn: "UNIT2", pcb_idu: "PCB2" });
       assert.equal(fresh.status, 201);
-      assert.equal(fresh.body.unit.pcb_idu, "");
-      assert.equal((await scan(rework, { sn: "unit1" })).status, 400);
+      assert.equal(fresh.body.unit.pcb_idu, "PCB2");
+      assert.equal((await scan(rework, { sn: "unit1", pcb_idu: "PCB3" })).status, 400);
       assert.equal((await scan(rework, { sn: "UNIT3", pcb_idu: "pcb1" })).status, 400);
       assert.equal((await scan(rework, { sn: "BAD!" })).status, 400);
       assert.equal((await scan(rework, { sn: "ZZZZ" })).status, 400);
@@ -125,9 +142,9 @@ test("production and rework share the scan APIs with separate storage", {
     });
 
     await t.test("concurrent duplicate serials and components are blocked", async () => {
-      const concurrent = await create({ is_rework: true });
+      const concurrent = await create({ is_rework: true, sn: "UNIT00", sn_motor: "MOTOR0" });
       const results = await Promise.all([
-        scan(concurrent, { sn: "UNIT10" }), scan(concurrent, { sn: " unit10 " }),
+        scan(concurrent, { sn: "UNIT10", sn_motor: "MOTOR2" }), scan(concurrent, { sn: " unit10 ", sn_motor: "MOTOR3" }),
       ]);
       assert.deepEqual(results.map((result) => result.status).sort(), [201, 400]);
       const components = await Promise.all([
@@ -185,6 +202,42 @@ test("production and rework share the scan APIs with separate storage", {
       const dashboard = await request("/rdps/dashboard");
       assert.equal(dashboard.status, 200);
       assert.equal(dashboard.body.data.find((row) => row.model === `${modelName} (IDU)`).total, 1);
+    });
+    await t.test("IDU assembly input records accessories without weighing", async () => {
+      const noAccessory = await create({ subline: "LINE IDU ASSY INPUT", sn_accessories: "" });
+      const simple = await scan(noAccessory, { sn: "UNIT8" });
+      assert.equal(simple.status, 201, JSON.stringify(simple.body));
+      const assembly = await create({ subline: "LINE IDU ASSY INPUT", sn_accessories: "ACC01" });
+      const missing = await scan(assembly, { sn: "UNIT9" });
+      assert.equal(missing.status, 400);
+      assert.match(missing.body.error, /aksesoris/);
+      const saved = await scan(assembly, { sn: "UNIT9", sn_accessories: "ACC02" });
+      assert.equal(saved.status, 201, JSON.stringify(saved.body));
+      assert.equal(saved.body.data.sn_accessories, "ACC02");
+    });
+    await t.test("component-only scans validate configured fields without a unit SN", async () => {
+      const empty = await create({ sn: "-" });
+      assert.equal((await scan(empty, { sn: "UNIT0" })).status, 400);
+      for (const is_rework of [false, true]) {
+        const row = await create({ is_rework, subline: "LINE IDU PACKING INPUT", sn: " - ", pcb_idu: " PCB00 ", sn_carton: "CT00" });
+        assert.equal((await scan(row, { pcb_idu: "PCB00" })).status, 400);
+        assert.equal((await scan(row, { pcb_idu: "PCB0", sn_carton: "CT01" })).status, 400);
+        const saved = await scan(row, { sn: "IGNORED", pcb_idu: "PCB01", sn_carton: "CT01" });
+        assert.equal(saved.status, 201, JSON.stringify(saved.body));
+        assert.equal(saved.body.data.sn, null);
+        assert.equal((await scan(row, { pcb_idu: "PCB01", sn_carton: "CT02" })).status, 400);
+        assert.equal((await scan(row, { pcb_idu: "PCB02", sn_carton: "CT02" })).status, 201);
+      }
+    });
+    await t.test("packing only requires earlier stations that capture unit SN", async () => {
+      const assembly = await create({ sn: "-", subline: "LINE IDU TESTING INPUT", sn_motor: "M01" });
+      const packing = await create({ subline: "LINE IDU PACKING OUTPUT" });
+      await prisma.registscan.updateMany({
+        where: { id: { in: [assembly.id, packing.id] } }, data: { order_number: "MIXED-" + modelName },
+      });
+      assert.equal((await scan(packing, { sn: "UNIT6" })).status, 201);
+      await prisma.registscan.update({ where: { id: assembly.id }, data: { sn: "UNIT0" } });
+      assert.equal((await scan(packing, { sn: "UNIT7" })).status, 400);
     });
   } finally {
     await new Promise((resolve) => server.close(resolve));

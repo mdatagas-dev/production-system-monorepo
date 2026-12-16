@@ -1,4 +1,5 @@
 const { userRole, userDepartment } = require("../../lib/user-role");
+const { getWeightSpec } = require("../../lib/weight-check");
 const express = require("express");
 const router = express.Router();
 const prisma = require("../../lib/prisma");
@@ -176,6 +177,7 @@ router.get("/checkregist", async (req, res) => {
 });
 
 router.post("/post", async (req, res) => {
+  const { use_scale = false } = req.body || {};
   const isRework = req.body?.is_rework ?? false;
   if (typeof isRework !== "boolean" || req.body?.is_rework === null) {
     return res.status(400).json({ error: "is_rework harus boolean" });
@@ -250,6 +252,8 @@ router.post("/post", async (req, res) => {
       });
     }
 
+    await getWeightSpec(prisma, { ...masterModel, use_scale });
+
     // BOM dikunci oleh model dasar + order number + PO, dipakai bersama IDU & ODU
     const odEng = await prisma.bomlist.findMany({
       where: {
@@ -268,6 +272,7 @@ router.post("/post", async (req, res) => {
       data: {
         // Default database menyimpan waktu server dalam kalender Jakarta.
         is_rework: isRework,
+        use_scale,
         model: baseModel,
         unit_type: unitType || null,
         order_number: orderNumber,
@@ -291,6 +296,7 @@ router.post("/post", async (req, res) => {
       .status(201)
       .json({ message: "Data Added Successfully", result: result });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
     // console.error(error);
     res.status(500).json({ error: "Internal Server Error" });
   }
@@ -298,12 +304,13 @@ router.post("/post", async (req, res) => {
 
 router.put("/edit/:id", async (req, res) => {
   const { id } = req.params;
+  const saved = await prisma.registscan.findUnique({ where: { id } });
+  if (!saved || saved.deleted_at) return res.status(404).json({ error: "Registrasi tidak ditemukan" });
+  const { use_scale = saved.use_scale } = req.body || {};
   if (req.body?.is_rework !== undefined) {
     if (typeof req.body.is_rework !== "boolean") {
       return res.status(400).json({ error: "is_rework harus boolean" });
     }
-    const saved = await prisma.registscan.findUnique({ where: { id } });
-    if (!saved || saved.deleted_at) return res.status(404).json({ error: "Registrasi tidak ditemukan" });
     if (req.body.is_rework !== saved.is_rework) {
       return res.status(409).json({ error: "Mode registrasi tidak dapat diubah" });
     }
@@ -370,6 +377,8 @@ router.put("/edit/:id", async (req, res) => {
       });
     }
 
+    await getWeightSpec(prisma, { ...masterModel, use_scale });
+
     const odf = await prisma.bomlist.findMany({
       where: {
         model: baseModel,
@@ -389,6 +398,7 @@ router.put("/edit/:id", async (req, res) => {
         deleted_at: null,
       },
       data: {
+        use_scale: req.body.use_scale,
         model: baseModel,
         unit_type: unitType || null,
         order_number: orderNumber,
@@ -410,6 +420,7 @@ router.put("/edit/:id", async (req, res) => {
       .status(200)
       .json({ message: "data successfully changed", result: result });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
     if (error.code === "P2025") return res.status(404).json({ error: "Registrasi tidak ditemukan" });
     res.status(500).json({ error: "Internal Server Error" });
   }

@@ -5,6 +5,7 @@ import * as XLSX from "sheetjs-style";
 import fetchWithAuth from "@/lib/fetchWithAuth";
 import apiBaseUrl from "@/lib/urlEndPoint";
 import { useLanguage } from "@/hooks/useLanguage";
+import { templateColumns } from "@/lib/scanTemplate.mjs";
 import DataTable from "@/components/DataTable";
 import BtnBack from "@/components/btn/btnBack";
 import { PageContainer } from "@/components/layout/PageContainer";
@@ -17,21 +18,6 @@ const STATUS_STYLE = {
   success: "bg-success/10 text-success",
   error: "bg-error-container text-on-error-container",
 };
-
-// Kolom yang dikenali backend (POST /rdps/post). Kolom di luar daftar ini
-// diabaikan server, jadi lebih baik ketahuan di sini daripada datanya diam-diam
-// kosong. Semua scan komponen mengikuti alur recordscan yang sama dan wajib
-// membawa kolom "sn".
-const SCAN_COLUMNS = [
-  "sn",
-  "sn_motor",
-  "pcb_idu",
-  "pcb_odu",
-  "pcb_wm",
-  "frame_pcb",
-  "sn_carton",
-  "sn_accessories",
-];
 
 // Nama kolom lama -> kolom sekarang. File lama tetap bisa dipakai asal isinya
 // diarahkan ke kolom yang benar.
@@ -79,6 +65,11 @@ export default function ProductionImport({ registration: initialRegistration, em
 
   const handleFile = (e) => {
     const id_regist = registration?.id;
+    const columns = templateColumns(registration);
+    if (!columns.length) {
+      setAlert({ type: "error", msg: text("Belum ada field scan di registrasi", "No scan fields configured") });
+      return;
+    }
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
@@ -109,18 +100,18 @@ export default function ProductionImport({ registration: initialRegistration, em
       const rowsData = jsonData.map((source) => {
         const data = { id_regist };
 
-        for (const column of SCAN_COLUMNS) {
+        for (const column of columns) {
           if (source[column] !== undefined) data[column] = source[column];
         }
 
         for (const [key, value] of Object.entries(source)) {
-          if (SCAN_COLUMNS.includes(key) || TOLERATED_COLUMNS.includes(key)) {
+          if (columns.includes(key) || TOLERATED_COLUMNS.includes(key)) {
             continue;
           }
 
           const target = LEGACY_COLUMNS[key];
 
-          if (!target) {
+          if (!target || !columns.includes(target)) {
             unknown.add(key);
             continue;
           }
@@ -136,7 +127,7 @@ export default function ProductionImport({ registration: initialRegistration, em
         return { data, status: "pending", message: "" };
       });
 
-      if (!SCAN_COLUMNS.some((column) => column in rowsData[0].data)) {
+      if (!columns.some((column) => column in rowsData[0].data)) {
         setAlert({
           type: "error",
           msg: text("Tidak ada kolom yang dikenal. Gunakan judul kolom dari Template Excel.", "No recognized columns. Use the column headers from Template Excel."),
@@ -144,18 +135,18 @@ export default function ProductionImport({ registration: initialRegistration, em
         return;
       }
 
-      const hasSnColumn = rowsData[0].data.sn !== undefined;
-      if (!hasSnColumn) {
+      const missing = columns.filter((key) => !(key in rowsData[0].data));
+      if (missing.length) {
         setAlert({
           type: "error",
-          msg: text("Kolom SN wajib ada di file", "The file must include an SN column"),
+          msg: text("Kolom wajib belum ada", "Missing required columns") + " — " + missing.join(", "),
         });
         return;
       }
 
       setColumnInfo({ mapped: [...mapped], unknown: [...unknown] });
       setHeadersData(
-        SCAN_COLUMNS.filter((column) => column in rowsData[0].data),
+        columns.filter((column) => column in rowsData[0].data),
       );
       setRows(rowsData);
       setProgress({ done: 0, total: jsonData.length });

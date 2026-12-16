@@ -5,6 +5,7 @@ import BtnSave from "@/components/btn/btnSave";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import { useLanguage } from "@/hooks/useLanguage";
+import { scanSample } from "@/lib/scanTemplate.mjs";
 import { X } from "lucide-react";
 
 export default function FormRecordScanPage({
@@ -22,94 +23,23 @@ export default function FormRecordScanPage({
   const { lang = "id", t = (k, d) => d } =
     (typeof useLanguage === "function" ? useLanguage() : null) || {};
   const fields = [
-    {
-      name: "sn",
-      label: "Serial Number",
-      placeholder:
-        lang === "en" ? "Enter serial number" : "Masukkan serial number",
-      type: "text",
-      lenValid:
-        validation?.sn?.length ??
-        (initialData?.sn && initialData.sn !== "-"
-          ? String(initialData.sn).length
-          : undefined),
-      defaultValue: initialData?.sn,
-    },
-    {
-      name: "pcb_idu",
-      label: "PCB IDU",
-      placeholder: lang === "en" ? "Enter pcb idu" : "Masukkan pcb idu",
-      type: "text",
-      defaultValue: initialData?.pcb_idu,
-      lenValid:
-        validation?.pcb_idu?.length ??
-        (initialData?.pcb_idu && initialData.pcb_idu !== "-"
-          ? String(initialData.pcb_idu).length
-          : undefined),
-    },
-    {
-      name: "sn_motor",
-      label: "MOTOR",
-      placeholder: lang === "en" ? "Enter motor" : "Masukkan motor",
-      type: "text",
-      defaultValue: initialData?.sn_motor,
-      lenValid:
-        validation?.sn_motor?.length ??
-        (initialData?.sn_motor && initialData.sn_motor !== "-"
-          ? String(initialData.sn_motor).length
-          : undefined),
-    },
-    {
-      name: "pcb_odu",
-      label: "PCB ODU / PORTABLE",
-      placeholder: lang === "en" ? "Enter pcb odu" : "Masukkan pcb odu",
-      type: "text",
-      defaultValue: initialData?.pcb_odu,
-      lenValid:
-        validation?.pcb_odu?.length ??
-        (initialData?.pcb_odu && initialData.pcb_odu !== "-"
-          ? String(initialData.pcb_odu).length
-          : undefined),
-    },
-    {
-      name: "pcb_wm",
-      label: "PCB WM",
-      placeholder: lang === "en" ? "Enter pcb wm" : "Masukkan pcb wm",
-      type: "text",
-      defaultValue: initialData?.pcb_wm,
-      lenValid:
-        validation?.pcb_wm?.length ??
-        (initialData?.pcb_wm && initialData.pcb_wm !== "-"
-          ? String(initialData.pcb_wm).length
-          : undefined),
-    },
-    {
-      name: "frame_pcb",
-      label: "FRAME PCB",
-      placeholder: lang === "en" ? "Enter frame pcb" : "Masukkan frame pcb",
-      type: "text",
-      defaultValue: initialData?.frame_pcb,
-      lenValid:
-        validation?.frame_pcb?.length ??
-        (initialData?.frame_pcb && initialData.frame_pcb !== "-"
-          ? String(initialData.frame_pcb).length
-          : undefined),
-    },
-    {
-      name: "sn_carton",
-      label: lang === "en" ? "SN Carton" : "SN Karton",
-      placeholder: lang === "en" ? "Enter carton" : "Masukkan carton",
-      type: "text",
-      defaultValue: initialData?.sn_carton,
-      lenValid:
-        validation?.sn_carton?.length ??
-        (initialData?.sn_carton && initialData.sn_carton !== "-"
-          ? String(initialData.sn_carton).length
-          : undefined),
-    },
-  ];
+    ["sn", "Serial Number", "serial number"],
+    ["pcb_idu", "PCB IDU", "PCB IDU"],
+    ["sn_motor", "MOTOR", "motor"],
+    ["pcb_odu", "PCB ODU / PORTABLE", "PCB ODU"],
+    ["pcb_wm", "PCB WM", "PCB WM"],
+    ["frame_pcb", "FRAME PCB", "frame PCB"],
+    ["sn_carton", lang === "en" ? "SN Carton" : "SN Karton", lang === "en" ? "carton" : "karton"],
+    ["sn_accessories", lang === "en" ? "Accessory SN" : "SN Aksesoris", lang === "en" ? "accessory" : "aksesoris"],
+  ].map(([name, label, hint]) => ({
+    name,
+    label,
+    placeholder: lang === "en" ? `Enter ${hint}` : `Masukkan ${hint}`,
+    defaultValue: initialData?.[name],
+    lenValid: scanSample((validation ?? initialData)?.[name]).length,
+  })).filter((field) => field.lenValid > 0);
 
-  const visibleCount = fields.filter((field) => Boolean(field.lenValid)).length;
+  const visibleCount = fields.length;
   const gridColsClass = onCancel
     ? "grid-cols-1"
     : visibleCount === 1
@@ -118,8 +48,7 @@ export default function FormRecordScanPage({
         ? "grid-cols-1 sm:grid-cols-2"
         : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
 
-  const firstVisibleField =
-    fields.find((field) => Boolean(field.lenValid)) ?? fields[0];
+  const firstVisibleField = fields[0];
 
   useEffect(() => {
     snRef?.current?.focus();
@@ -140,24 +69,27 @@ export default function FormRecordScanPage({
               onCancel ? "" : "rounded-[28px] bg-surface-container-low p-6"
             }`}
           >
-            {weightCheck}
+            {visibleCount ? weightCheck : (
+              <p role="alert" className="col-span-full text-ink-soft">
+                {lang === "en"
+                  ? "Add at least one barcode sample to this registration before scanning."
+                  : "Isi minimal satu contoh barcode di registrasi sebelum scan."}
+              </p>
+            )}
             {fields.map((field) => {
               const isFirst = field.name === firstVisibleField?.name;
               return (
-                <div
-                  key={field.name}
-                  className={field.lenValid ? "" : "hidden"}
-                >
+                <div key={field.name}>
                   <Input
                     ref={isFirst ? snRef : null}
                     label={field.label}
                     placeholder={field.placeholder}
-                    type={field.type ?? "text"}
+                    type="text"
                     name={field.name}
                     defaultValue={field.defaultValue ?? ""}
-                    minLength={field.lenValid ?? 0}
-                    maxLength={field.lenValid ?? 0}
-                    required={Boolean(field.lenValid)}
+                    minLength={field.lenValid}
+                    maxLength={field.lenValid}
+                    required
                     autoFocus={isFirst}
                   />
                 </div>
@@ -176,6 +108,7 @@ export default function FormRecordScanPage({
               </Button>
             )}
             <BtnSave
+              disabled={!visibleCount}
               isLoading={loading}
               onFocus={() => {
                 if (!weightRequired && !onCancel)

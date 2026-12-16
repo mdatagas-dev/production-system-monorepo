@@ -6,11 +6,6 @@ const reject = (message, status = 400) => {
 };
 
 function modelWeightSettings(body, saved = {}) {
-  const flag =
-    body.use_scale === undefined ? (saved.use_scale ?? false) : body.use_scale;
-  if (![true, false, "true", "false"].includes(flag))
-    reject("use_scale harus boolean");
-  const use_scale = flag === true || flag === "true";
   const parse = (key) => {
     const value = body[key] === undefined ? saved[key] : body[key];
     if (value === null || value === undefined || value === "") return null;
@@ -33,20 +28,22 @@ function modelWeightSettings(body, saved = {}) {
   };
   const weight_min_kg = parse("weight_min_kg");
   const weight_max_kg = parse("weight_max_kg");
-  if (use_scale && (weight_min_kg === null || weight_max_kg === null))
-    reject("Batas berat wajib diisi jika timbangan aktif");
   if (
     weight_min_kg !== null &&
     weight_max_kg !== null &&
     weight_min_kg > weight_max_kg
   )
     reject("Minimum berat melebihi maksimum");
-  return { use_scale, weight_min_kg, weight_max_kg };
+  return { weight_min_kg, weight_max_kg };
 }
 
 async function getWeightSpec(db, registration) {
+  if (typeof registration.use_scale !== "boolean")
+    reject("use_scale harus boolean");
+  if (!registration.use_scale) return null;
   const models = await db.model.findMany({
     where: {
+      deleted_at: null,
       model: { equals: registration.model.trim(), mode: "insensitive" },
       unit_type: registration.unit_type ?? null,
     },
@@ -56,7 +53,8 @@ async function getWeightSpec(db, registration) {
   if (models.length > 1)
     reject("Model master ambigu; perbaiki duplikat model/unit type", 409);
   const settings = modelWeightSettings({}, models[0]);
-  if (!settings.use_scale) return null;
+  if (settings.weight_min_kg === null || settings.weight_max_kg === null)
+    reject("Isi minimum dan maksimum berat di master model sebelum mengaktifkan timbangan");
   return {
     revision: `${models[0].id}:${settings.weight_min_kg}:${settings.weight_max_kg}`,
     min: settings.weight_min_kg,

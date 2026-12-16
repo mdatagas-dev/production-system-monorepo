@@ -61,6 +61,12 @@ export default function DetailRegistScanPage() {
   const infoFields = [
     { label: lang === "en" ? "Time" : "Waktu", value: formatJakartaDateTime(item.timestamps) },
     { label: "Line", value: item.subline },
+    {
+      label: lang === "en" ? "Scale" : "Timbangan",
+      value: item.use_scale
+        ? (lang === "en" ? "Enabled" : "Aktif")
+        : (lang === "en" ? "Disabled" : "Nonaktif"),
+    },
     { label: "Order Number / Batch", value: item.order_number },
     { label: "PO Number", value: item.po_number },
     { label: "Shift", value: item.shift },

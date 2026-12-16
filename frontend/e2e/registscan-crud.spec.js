@@ -43,6 +43,7 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
     plan: 100,
     total: 25,
     shift: "1",
+    use_scale: true,
     is_rework: false,
     sn: "SN123",
   };
@@ -139,6 +140,8 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
     const scanSession = await page.evaluate(() => sessionStorage.getItem("id_regist"));
     expect(scanSession).toBe("reg-1");
 
+    await page.route("**/api/rdps/history?*", route =>
+      route.fulfill({ json: { data: [], total: 0, totalPages: 1 } }));
     // Return to registscan and click Riwayat -> navigates to /scannings/history/{id}
     await page.goto("/studio/manage/scannings");
     await page.getByRole("button", { name: "Riwayat" }).click();
@@ -174,13 +177,16 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
     await expect(page.locator('input[name="po_number"]')).toHaveValue("PO-001");
     await expect(page.locator('input[name="order_number"]')).toHaveAttribute("type", "hidden");
     await expect(page.locator('input[name="po_number"]')).toHaveAttribute("type", "hidden");
+    const scale = page.locator('input[name="use_scale"]');
+    await expect(scale).not.toBeChecked();
+    await scale.check();
     await page.fill('input[name="plan"]', "50");
     await page.fill('input[name="shift"]', "1");
 
     await page.click('button[type="submit"]:has-text("Simpan")');
 
     await expect(page).toHaveURL(/\/scannings\?alert=/);
-    expect(submitted).toMatchObject({ model: "TAC-09CSD", order_number: "BATCH-001", po_number: "PO-001" });
+    expect(submitted).toMatchObject({ use_scale: true, model: "TAC-09CSD", order_number: "BATCH-001", po_number: "PO-001" });
     const toast = page.locator('[role="alert"][title="Sukses"]');
     await expect(toast).toBeVisible();
     await expect(toast).toContainText("Data Successfuly saved");
@@ -238,7 +244,9 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
   });
 
   test("edits an existing registration record", async ({ page }) => {
+    let submitted;
     await page.route("**/api/registscan/edit/reg-1", async (route) => {
+      submitted = route.request().postDataJSON();
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -257,12 +265,16 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
     await expect(page.locator('input[name="unit_type"]')).toHaveValue("IDU");
 
     await expect(page.getByRole("combobox", { name: "BOM", exact: true })).toContainText("Batch BATCH-001 · PO PO-001");
+    const scale = page.locator('input[name="use_scale"]');
+    await expect(scale).toBeChecked();
+    await scale.uncheck();
     await page.fill('input[name="plan"]', "120");
     await page.click('button[type="submit"]:has-text("Simpan")');
 
     await expect(page).toHaveURL(/\/scannings\?alert=/);
     const toast = page.locator('[role="alert"][title="Sukses"]');
     await expect(toast).toBeVisible();
+    expect(submitted.use_scale).toBe(false);
     await expect(toast).toContainText("Data berhasil di update");
   });
 

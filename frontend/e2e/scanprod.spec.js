@@ -18,6 +18,7 @@ test.describe("Production Scan Flow", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
+      localStorage.setItem("lang", "en");
       localStorage.setItem(
         "user",
         JSON.stringify({ username: "operator", depart: "ppc", roleuser: "user" })

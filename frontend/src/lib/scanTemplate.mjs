@@ -1,8 +1,13 @@
-const FIELDS = ['sn', 'pcb_idu', 'sn_motor', 'pcb_odu', 'pcb_wm', 'frame_pcb', 'sn_carton'];
-const LABELS = ['Serial Number', 'PCB IDU', 'SN Motor', 'PCB Outdoor / Portable', 'PCB WM', 'Frame PCB', 'SN Karton / Carton'];
+const FIELDS = ['sn', 'pcb_idu', 'sn_motor', 'pcb_odu', 'pcb_wm', 'frame_pcb', 'sn_carton', 'sn_accessories'];
+const LABELS = ['Serial Number', 'PCB IDU', 'SN Motor', 'PCB Outdoor / Portable', 'PCB WM', 'Frame PCB', 'SN Karton / Carton', 'SN Aksesoris'];
+
+export function scanSample(value) {
+  const sample = String(value ?? '').trim();
+  return sample === '-' ? '' : sample;
+}
 
 export function templateColumns(registration) {
-  return FIELDS.filter(key => Boolean(registration?.[key]?.length));
+  return FIELDS.filter(key => scanSample(registration?.[key]));
 }
 
 export function createScanTemplate(XLSX, registration, bomlist = [], lang = 'id') {

@@ -47,35 +47,27 @@ const badRequest = (message) => {
   throw error;
 };
 
+function scanTemplate(registration, key) {
+  const sample = registration[key]?.trim();
+  return sample === "-" ? "" : sample;
+}
+
 function validateScan(searchField, valueRegist) {
-  if (!searchField.sn) badRequest("id_regist dan sn wajib diisi");
-  if (/[%$#@!%*^]/.test(searchField.sn)) {
-    badRequest("SN mengandung karakter tidak valid");
-  }
-  // compare akurasi berdasarkan regist dan scan
-  for (const key in searchField) {
+  const active = SCAN_FIELDS.filter((key) => scanTemplate(valueRegist, key));
+  if (!active.length) badRequest("Isi minimal satu contoh barcode di registrasi sebelum scan");
+  for (const key of active) {
     const value = searchField[key];
-    if (valueRegist.is_rework && value.length > 255) badRequest(`${key} maksimal 255 karakter`);
-    if (value === "") continue;
-
-    const template = valueRegist[key];
-    const regist = valueRegist.is_rework && typeof template === "string"
-      ? template.trim().toUpperCase() : template;
-
-    // Kolom registscan bisa kosong (mis. sn_carton tidak diisi waktu
-    // registrasi) atau bukan string (plan Int, timestamps Date). Dulu ini
-    // langsung regist.length -> TypeError -> 500 untuk seluruh baris.
-    if (typeof regist !== "string" || regist === "") continue;
-
-    const minLength = Math.min(regist.length, value.length);
-    const sameWord = [];
-    // looping per word find same per word
-    for (let i = 0; i < minLength; i++) {
-      if (regist[i] === value[i]) {
-        sameWord.push(value[i]);
-      }
+    const label = key === "sn_accessories" ? "SN aksesoris" : key;
+    if (!value || value === "-") badRequest(`${label} wajib diisi sesuai registrasi`);
+    if (key === "sn" && /[%$#@!%*^]/.test(value)) badRequest("SN mengandung karakter tidak valid");
+    const sample = scanTemplate(valueRegist, key);
+    const regist = valueRegist.is_rework ? sample.toUpperCase() : sample;
+    if (value.length !== regist.length) badRequest(`Panjang ${label} harus ${regist.length} karakter`);
+    let matches = 0;
+    for (let i = 0; i < regist.length; i++) {
+      if (regist[i] === value[i]) matches++;
     }
-    const accuration = (sameWord.length / regist.length) * 100;
+    const accuration = (matches / regist.length) * 100;
     if (accuration <= MIN_ACCURATION_PERCENT) {
       badRequest(
         `Akurasi scan tidak sama butuh lebih ${MIN_ACCURATION_PERCENT}%, akurasi ${key}:  ${accuration.toFixed(2)}%`,
@@ -628,7 +620,7 @@ router.post("/weight-check", async (req, res) => {
       if (!registration) reject("Registrasi tidak ditemukan", 404);
       canWeigh(req.user, registration);
       const spec = await getWeightSpec(tx, registration);
-      if (!spec) reject("Timbangan tidak diaktifkan untuk model ini", 409);
+      if (!spec) reject("Timbangan tidak diaktifkan untuk registrasi ini", 409);
       const existing = await tx.weight_check.findUnique({ where: { id: request_id } });
       if (existing) {
         if (existing.id_regist !== id_regist || existing.operator_id !== req.user.id || existing.raw !== measurement?.raw) {
@@ -664,17 +656,6 @@ router.post("/post", async (req, res) => {
       !["id_regist", "pn_carton", "weight_check_id", "measurement"].includes(key) && !SCAN_FIELDS.includes(key),
   );
 
-  // Nilai diambil sebagai string yang sudah di-trim: nilai non-string (angka
-  // dari Excel) dulu membuat .length / .trim() melempar error, dan spasi ujung
-  // membuat SN yang tersimpan tidak ketemu lagi di pengecekan scan berikutnya.
-  const searchField = {};
-  for (const key of SCAN_FIELDS) {
-    const value = body[key];
-    if (value !== undefined && value !== null) {
-      searchField[key] = String(value).trim();
-    }
-  }
-
   if (!isUuid(id_regist)) {
     return res.status(400).json({ error: "id_regist wajib diisi" });
   }
@@ -706,11 +687,17 @@ router.post("/post", async (req, res) => {
         throw err;
       }
 
+      const searchField = {};
+      for (const key of SCAN_FIELDS) {
+        if (!scanTemplate(valueRegist, key)) continue;
+        const value = String(body[key] ?? "").trim();
+        searchField[key] = valueRegist.is_rework ? value.toUpperCase() : value;
+      }
       const spec = await getWeightSpec(tx, valueRegist);
       let weightCheck;
       if (spec) {
         canWeigh(req.user, valueRegist);
-        if (!isUuid(body.weight_check_id)) reject("Timbang dan konfirmasi berat sebelum scan SN");
+        if (!isUuid(body.weight_check_id)) reject("Timbang dan konfirmasi berat sebelum menyimpan");
         weightCheck = await tx.weight_check.findUnique({ where: { id: body.weight_check_id } });
         if (!weightCheck || weightCheck.id_regist !== id_regist || weightCheck.operator_id !== req.user.id ||
           weightCheck.verdict !== "PASS" || weightCheck.spec_revision !== spec.revision ||
@@ -719,7 +706,7 @@ router.post("/post", async (req, res) => {
         if (weightCheck.scan_id) {
           const saved = await (valueRegist.is_rework ? tx.rework_data : tx.recordscan)
             .findUnique({ where: { id: weightCheck.scan_id } });
-          if (!saved || saved.sn !== searchField.sn?.toUpperCase() ||
+          if (!saved ||
             SCAN_FIELDS.some((key) => (saved[key] || "") !== (searchField[key] || "").toUpperCase())) {
             reject("Penimbangan sudah digunakan untuk scan lain", 409);
           }
@@ -742,17 +729,13 @@ router.post("/post", async (req, res) => {
       });
 
       const currentLine = normalizeLine(valueRegist.subline);
-      if (valueRegist.is_rework) {
-        for (const key in searchField) searchField[key] = searchField[key].toUpperCase();
-      }
       validateScan(searchField, valueRegist);
 
       const scans = valueRegist.is_rework ? tx.rework_data : tx.recordscan;
       if (valueRegist.is_rework) {
         await checkReworkDuplicate(tx, id_regist, searchField);
-      } else {
-        // console.log("sn yang di terima: ", searchField.sn.trim().toUpperCase());
-        //get subline from sn
+      } else if (searchField.sn) {
+        // Cross-line checks need a unit serial number.
         const allSubline = await tx.$queryRaw`
           SELECT rgs.subline, rcs.sn
           FROM registscan AS rgs
@@ -800,12 +783,7 @@ router.post("/post", async (req, res) => {
         if (currentLine.includes("PACKING")) {
           // search order number & model on registscan
           const searchRegist = await tx.registscan.findMany({
-            select: {
-              subline: true,
-              model: true,
-              po_number: true,
-              order_number: true,
-            },
+            select: { subline: true, sn: true },
             where: {
               is_rework: false,
               order_number: valueRegist.order_number,
@@ -822,7 +800,7 @@ router.post("/post", async (req, res) => {
           const checkMissedScan = (linePattern) => {
             if (
               searchRegist.some((e) =>
-                normalizeLine(e.subline).includes(linePattern),
+                scanTemplate(e, "sn") && normalizeLine(e.subline).includes(linePattern),
               ) &&
               !allSubline.some((e) =>
                 normalizeLine(e.subline).includes(linePattern),
@@ -867,8 +845,10 @@ router.post("/post", async (req, res) => {
             return acc;
           }, {});
         }
+      }
 
-        const optionWhere = [].filter(Boolean);
+      if (!valueRegist.is_rework) {
+        const optionWhere = [];
         // check scan result
         for (let key in searchField) {
           const value = searchField[key];
@@ -917,7 +897,7 @@ router.post("/post", async (req, res) => {
         data: {
           // Default database menyimpan waktu scan dalam kalender Jakarta.
           id_regist: id_regist,
-          sn: (searchField.sn || "").toUpperCase(),
+          sn: searchField.sn?.toUpperCase() ?? null,
           sn_carton: (searchField.sn_carton || "").toUpperCase(),
           pcb_idu: (searchField.pcb_idu || "").toUpperCase(),
           pcb_odu: (searchField.pcb_odu || "").toUpperCase(),
@@ -985,9 +965,9 @@ router.put("/edit/:id", async (req, res) => {
           error.status = 404;
           throw error;
         }
-        const fields = Object.fromEntries(SCAN_FIELDS.map((key) => [
-          key, String(req.body?.[key] ?? record[key] ?? "").trim().toUpperCase(),
-        ]));
+        const fields = Object.fromEntries(SCAN_FIELDS
+          .filter((key) => scanTemplate(registration, key))
+          .map((key) => [key, String(req.body?.[key] ?? record[key] ?? "").trim().toUpperCase()]));
         validateScan(fields, registration);
         await checkReworkDuplicate(tx, saved.registration.id, fields, id);
         return tx.rework_data.update({ where: { id }, data: fields });
@@ -998,8 +978,16 @@ router.put("/edit/:id", async (req, res) => {
         .json({ error: error.code === "P2002" ? "Double scan di satu regist rework" : error.message });
     }
   }
-  const { id_regist, sn, ...handleRequest } = req.body;
-  const optionWhere = [].filter(Boolean);
+  const fields = Object.fromEntries(SCAN_FIELDS
+    .filter((key) => scanTemplate(saved.registration, key))
+    .map((key) => [key, String(req.body?.[key] ?? saved.record[key] ?? "").trim()]));
+  try {
+    validateScan(fields, saved.registration);
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message });
+  }
+  const { sn, ...handleRequest } = fields;
+  const optionWhere = [];
 
   for (let key in handleRequest) {
     const value = handleRequest[key];
@@ -1012,7 +1000,7 @@ router.put("/edit/:id", async (req, res) => {
   if (isUuid(id)) {
     excludeConditions.push({ id: { equals: id } });
   }
-  excludeConditions.push({ sn: { contains: sn, mode: "insensitive" } });
+  if (sn) excludeConditions.push({ sn: { contains: sn, mode: "insensitive" } });
 
   const checkUnit = await prisma.recordscan.findMany({
     where: {

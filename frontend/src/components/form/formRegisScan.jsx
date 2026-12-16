@@ -212,22 +212,43 @@ export default function FormRegist({
             }
           }}
         >
-          <label className="flex items-center gap-3 mb-4" htmlFor="is_rework">
-            <input
-              id="is_rework"
-              name="is_rework"
-              type="checkbox"
-              className="toggle"
-              defaultChecked={initialData.is_rework ?? false}
-              disabled={isEditing}
-            />
-            {lang === "en" ? "Rework mode" : "Mode rework"}
-            {isEditing && (
-              <span className="text-sm">
-                {lang === "en" ? "Mode cannot be changed" : "Mode tidak dapat diubah"}
+          <div className="mb-5 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="flex items-start gap-3" htmlFor="is_rework">
+              <input
+                id="is_rework"
+                name="is_rework"
+                type="checkbox"
+                className="toggle mt-0.5 shrink-0"
+                defaultChecked={initialData.is_rework ?? false}
+                disabled={isEditing}
+              />
+              <span>
+                {lang === "en" ? "Rework mode" : "Mode rework"}
+                {isEditing && (
+                  <span className="block text-sm text-ink-soft">
+                    {lang === "en" ? "Mode cannot be changed" : "Mode tidak dapat diubah"}
+                  </span>
+                )}
               </span>
-            )}
-          </label>
+            </label>
+            <label className="flex items-start gap-3" htmlFor="use_scale">
+              <input
+                id="use_scale"
+                name="use_scale"
+                type="checkbox"
+                className="toggle mt-0.5 shrink-0"
+                defaultChecked={initialData.use_scale ?? false}
+              />
+              <span>
+                {lang === "en" ? "Use scale" : "Gunakan timbangan"}
+                <span className="block text-sm text-ink-soft">
+                  {lang === "en"
+                    ? "Only for this registration. Weight limits come from the selected model."
+                    : "Hanya untuk registrasi ini. Batas berat mengikuti model yang dipilih."}
+                </span>
+              </span>
+            </label>
+          </div>
           <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <div className="hidden">
               <Input

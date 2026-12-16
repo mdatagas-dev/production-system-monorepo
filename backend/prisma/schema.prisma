@@ -73,6 +73,7 @@ model rework_data {
 }
 
 model registscan {
+  use_scale      Boolean   @default(false)
   weight_checks  weight_check[]
   is_rework      Boolean   @default(false)
   timestamps     DateTime? @default(dbgenerated("date_trunc('second', timezone('Asia/Jakarta'::text, CURRENT_TIMESTAMP))")) @db.Timestamp(0)
@@ -117,7 +118,7 @@ model line {
 }
 
 model model {
-  use_scale            Boolean   @default(false)
+  use_scale            Boolean   @default(false) @ignore
   weight_min_kg        Decimal?  @db.Decimal(8, 4)
   weight_max_kg        Decimal?  @db.Decimal(8, 4)
   id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

@@ -23,7 +23,6 @@ export default function FormModel({ onSubmit, initialData = {} }) {
   const names = categoryNames(categories);
   const [product, setProduct] = useState(initialData.product ?? "");
   const [unitType, setUnitType] = useState(initialData.unit_type ?? "");
-  const [useScale, setUseScale] = useState(initialData.use_scale ?? false);
   const [photoPreview, setPhotoPreview] = useState(() =>
     resolveImageUrl(initialData.linkimage || ""),
   );
@@ -202,10 +201,9 @@ export default function FormModel({ onSubmit, initialData = {} }) {
         <div className="col-span-full space-y-3">
           <p className="text-sm text-gray-500">
             {lang === "en"
-              ? "Fill in the following information to adjust scale settings."
-              : "Isi informasi berikut untuk menyesuaikan pengaturan timbangan."}
+              ? "Set the weight limits here. Enable weighing on each scan registration."
+              : "Atur batas berat di sini. Aktifkan timbangan pada masing-masing registrasi scanning."}
           </p>
-          <input type="hidden" name="use_scale" value={String(useScale)} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {[
               [
@@ -232,21 +230,9 @@ export default function FormModel({ onSubmit, initialData = {} }) {
                 min="0"
                 max="15"
                 step="0.0001"
-                required={useScale}
                 defaultValue={initialData[name] ?? ""}
               />
             ))}
-            <label className="flex items-center gap-2 sm:col-span-2">
-              <input
-                type="checkbox"
-                className="checkbox"
-                checked={useScale}
-                onChange={(event) => setUseScale(event.target.checked)}
-              />
-              {lang === "en"
-                ? "Use scale before scanning SN"
-                : "Gunakan timbangan sebelum scan SN"}
-            </label>
           </div>
         </div>
       </div>

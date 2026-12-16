@@ -63,6 +63,7 @@ async function importLegacy(source, target, { commit = false, replace = false } 
     const registrations = new Map(data.registscan.map((row) => [row.id, row]));
     const users = new Set(data.users.map((row) => row.id));
     for (const row of data.registscan) {
+      row.use_scale ??= false;
       if (!users.has(row.userid)) throw new Error(`Registration ${row.id} has no imported user`);
     }
     for (const table of ["recordscan", "rework_data"]) {

@@ -91,6 +91,7 @@ export default function EditRegistscanPage() {
     e.preventDefault();
     const form = new FormData(e.target);
     const data = Object.fromEntries(form.entries());
+    data.use_scale = e.target.elements.use_scale.checked;
     data.is_rework = e.target.elements.is_rework.checked;
     const matchModel = models.includes(data.model);
 

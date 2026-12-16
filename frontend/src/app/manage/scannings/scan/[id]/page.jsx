@@ -1,5 +1,6 @@
 "use client";
 
+import { templateColumns } from "@/lib/scanTemplate.mjs";
 import ScanFeedback from "@/components/alert/scanFeedback";
 import FormRecordScanPage from "@/components/form/formRecord";
 import WeightGate from "@/components/form/weightGate";
@@ -172,7 +173,7 @@ export default function ScanProdPage() {
     const form = new FormData(e.target);
     const data = Object.fromEntries(form.entries());
 
-    if (data.sn_carton && data.sn_carton !== data.sn) {
+    if (data.sn && data.sn_carton && data.sn_carton !== data.sn) {
       showFeedback(
         "error",
         "SN CARTON tidak sama dengan SN UNIT",
@@ -360,7 +361,7 @@ export default function ScanProdPage() {
                   {lang === "en" ? "Last Scan" : "Scan Terakhir"}
                 </p>
                 <p className="font-mono text-[0.9375rem] font-semibold text-on-surface">
-                  {lastscan?.sn || "-"}
+                  {lastscan?.sn || (lastscan && templateColumns(dataResult).map((key) => lastscan[key]).find(Boolean)) || "-"}
                 </p>
               </div>
               <div className="h-8 w-px bg-outline-variant" />
