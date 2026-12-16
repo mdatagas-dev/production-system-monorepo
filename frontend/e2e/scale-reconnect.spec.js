@@ -11,7 +11,7 @@ test("scale reconnects after refresh without a chooser and respects manual disco
         increment("scale.opens");
         this.readable = new ReadableStream({
           start: controller => {
-            this.timer = setInterval(() => controller.enqueue(new TextEncoder().encode("US,NT,+ 10.0000kg\r\n")), 100);
+            this.timer = setInterval(() => controller.enqueue(new TextEncoder().encode(`US,NT,+ ${window.testWeight || "10.0000"}kg\r\n`)), 100);
           },
           cancel: () => clearInterval(this.timer),
         });
@@ -40,6 +40,12 @@ test("scale reconnects after refresh without a chooser and respects manual disco
   const weight = page.getByRole("region", { name: "Cek berat" }).getByRole("status");
   await expect(weight).toHaveText("10.0000 kg");
   await expect(page.getByText("Sampel valid 3/3 · Siap disimpan")).toBeVisible();
+  await page.evaluate(() => { window.testWeight = "12.0000"; });
+  await expect(weight).toHaveText("12.0000 kg");
+  await page.waitForTimeout(2200);
+  await expect(page.getByText("Berat terkunci 10.0000 kg")).toBeVisible();
+  await page.evaluate(() => { window.testWeight = "0.0000"; });
+  await expect(page.getByText("Sampel valid 0/3")).toBeVisible();
   for (const opens of [2, 3]) {
     await page.reload();
     await expect(page.getByRole("button", { name: "Putuskan timbangan", exact: true })).toBeVisible();

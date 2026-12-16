@@ -7,7 +7,7 @@ Each model-master row controls weighing with `use_scale`, `weight_min_kg`, and `
 1. Apply the committed migration with `npx prisma migrate deploy` and regenerate the client with `npx prisma generate`. No migration is applied automatically by this change.
 2. Deploy both backend and frontend. Required migrations: `20261029100000_add_weight_check` and `20261031000000_model_weight_settings`.
 3. In model master, edit the intended model/unit row, enable **Gunakan timbangan sebelum scan SN**, enter minimum/maximum kg, save. Reload the operator page.
-4. Test on the selected workstation. Limits are inclusive, 0–15 kg with up to four decimal places; both limits are required when enabled. Samples must be less than **2000 ms** old at Submit. Confirmations expire after 60 seconds.
+4. Test on the selected workstation. Limits are inclusive, 0–15 kg with up to four decimal places; both limits are required when enabled. Samples must be less than **2000 ms** old when the weight locks. Confirmations expire after 60 seconds.
 
 Enabling a model applies to **all its registrations/stations**, including rework. Existing upload clients cannot bypass the gate: `/rdps/post` requires weight evidence for enabled models too. Disable weighing through model master and reload clients; saved audits are retained. Changing limits invalidates outstanding confirmations. No model is enabled automatically; for the earlier AN05CDG / IDU example, configure 0.1–0.3 kg explicitly.
 
@@ -17,9 +17,9 @@ Model create/edit APIs accept boolean `use_scale` or form strings `"true"`/`"fal
 
 ## Workflow
 
-Place the item and wait for 3/3. The browser takes the first new frame at least 200 ms after the previous sample and keeps up to ten. Three positive samples within inclusive limits in the last two seconds qualify, even with intervening misses. ST and US both count. Submit captures the latest qualifying value without averaging. Later fluctuations do not cancel the check. Nonpositive readings, serial errors, disconnects, hiding the page, successful saves and item changes clear the history. Unload between items.
+Place the item and wait for 3/3. The browser takes the first new frame at least 200 ms after the previous sample and keeps up to ten. Three positive samples within inclusive limits in the last two seconds qualify, even with intervening misses. ST and US both count. The third qualifying frame locks the weight without averaging. Submit uses that snapshot even after later fluctuations. Readings at or below 10% of the minimum, a frame gap of two seconds, serial errors, disconnects, hiding the page, successful saves and item changes invalidate the lock. Unload between items.
 
-Deploy both clients and server together and refresh open tabs. Both POST endpoints require the same measurement snapshot for a PASS. The latest qualifying frame supplies `{raw, age_ms}`, with an additional `previous` array of the two preceding qualifying frames (oldest first), each with raw and age_ms at Submit. The server validates spacing, ages and limits.
+Deploy both clients and server together and refresh open tabs. Both POST endpoints require the same measurement snapshot for a PASS. The latest qualifying frame supplies `{raw, age_ms}`, with an additional `previous` array of the two preceding qualifying frames (oldest first), each with raw and age_ms relative to the lock instant. The browser independently verifies live data continuity before submitting. The server validates spacing, ages and limits.
 
 `POST /rdps/weight-check` accepts `{id_regist, request_id, measurement}`. UUID request_id identifies retries of the same snapshot.
 

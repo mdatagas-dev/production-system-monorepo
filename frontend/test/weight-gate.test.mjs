@@ -18,7 +18,7 @@ function loadComponent(filename, mocks = {}) {
   runInNewContext(code, {
     exports,
     document: { hidden: false },
-    performance,
+    performance: mocks.performance || performance,
     crypto,
     require(id) {
       if (id === "react-dom") return { createPortal: (children, target) => { target.children = children; return null; } };
@@ -123,18 +123,20 @@ test("weight card explains an open port without a valid frame and surfaces seria
 test("Submit snapshots three spaced, nonconsecutive samples and retries the same check", async () => {
   const requests = [], gateRef = {};
   const scale = { status: "reading", getReading: () => scale.reading };
-  const start = performance.now() - 1600;
+  const start = 1000;
+  let now = start;
   function send(ms, value) {
+    now = start + ms;
     scale.reading = { raw: `US,NT,+ ${value.toFixed(4)}kg`, value, receivedAt: start + ms };
     scale.onReading(scale.reading);
   }
   const WeightGate = loadComponent("weightGate.jsx", {
-    scale,
+    scale, performance: { now: () => now },
     fetch: async (_url, options) => {
       const request = JSON.parse(options.body);
       requests.push(request);
       if (requests.length === 1) throw new Error("Network interrupted");
-      send(1400, 5);
+      send(61500, 5);
       return { data: { id: request.request_id, verdict: "PASS", measured_kg: 2.5, created_at: new Date().toISOString() } };
     },
   });
@@ -143,7 +145,7 @@ test("Submit snapshots three spaced, nonconsecutive samples and retries the same
     spec: { min: 1, max: 3, freshness_ms: 2000 }, gateRef, cycle: 0,
   }));
   assert.match(html, /Sampel valid 0\/3/);
-  send(-500, 2);
+  send(-2100, 2);
   send(0, 1);
   send(100, 2);
   send(200, 4);
@@ -152,15 +154,22 @@ test("Submit snapshots three spaced, nonconsecutive samples and retries the same
   assert.equal(requests.length, 0);
   send(600, 4);
   send(800, 2.5);
-  send(1000, 4);
+  for (let ms = 1000; ms <= 61000; ms += 200) send(ms, 4);
   await assert.rejects(gateRef.current.measurement(), /belum diketahui/);
   const result = await gateRef.current.measurement();
   assert.deepEqual(requests[0], requests[1]);
   assert.equal(result.measurement.raw, "US,NT,+ 2.5000kg");
   assert.equal((await gateRef.current.measurement()).weight_check_id, result.weight_check_id);
   assert.equal(requests.length, 2);
-  send(1450, 0);
-  send(1500, 2);
+  assert.equal(result.measurement.previous[0].age_ms, 800);
+  send(61600, 0.01);
+  send(62000, 2);
+  await assert.rejects(gateRef.current.measurement(), /3 sampel/);
+  send(62200, 2);
+  send(62400, 2);
+  now += 2100;
+  await assert.rejects(gateRef.current.measurement(), /data beban/);
+  send(65000, 2);
   await assert.rejects(gateRef.current.measurement(), /3 sampel/);
 });
 

@@ -10,6 +10,8 @@ import fetchWithAuth from "@/lib/fetchWithAuth";
 import apiBaseUrl from "@/lib/urlEndPoint";
 import { useLanguage } from "@/hooks/useLanguage";
 
+const windowMs = 2000;
+
 const scaleSettings = {
   baudRate: 9600,
   dataBits: 8,
@@ -31,7 +33,12 @@ export default function WeightGate({
   const pending = useRef(null);
   const generation = useRef(0);
   const samples = useRef([]);
+  const locked = useRef(null);
+  const lastFrame = useRef(null);
+  const live = (now) => lastFrame.current !== null && now - lastFrame.current < windowMs;
   const reset = () => {
+    locked.current = null;
+    lastFrame.current = null;
     samples.current = [];
     generation.current++;
     verified.current = null;
@@ -41,13 +48,30 @@ export default function WeightGate({
     autoConnect: true,
     settings: scaleSettings,
     onReading(frame) {
-      if (!frame || frame.value <= 0 || document.hidden) {
+      if (!frame || frame.value <= spec.min * 0.1 || document.hidden) {
         reset();
         return;
       }
+      if (!live(frame.receivedAt)) reset();
+      lastFrame.current = frame.receivedAt;
+      if (locked.current) return;
       const last = samples.current.at(-1);
       if (last && frame.receivedAt - last.receivedAt < 200) return;
       samples.current = [...samples.current.slice(-9), frame];
+      const valid = validSamples(frame.receivedAt);
+      if (valid.length === 3) {
+        // Freeze the evidence at qualification. Later frames only confirm continuity.
+        locked.current = {
+          reading: frame,
+          measurement: {
+            raw: frame.raw,
+            age_ms: 0,
+            previous: valid.slice(0, 2).map(({ raw, receivedAt }) => ({
+              raw, age_ms: frame.receivedAt - receivedAt,
+            })),
+          },
+        };
+      }
     },
   });
   const connected = scale.status === "reading";
@@ -70,10 +94,12 @@ export default function WeightGate({
           ? "Connect scale"
           : "Hubungkan timbangan";
   const validSamples = (now) => samples.current.filter(
-    (frame) => now - frame.receivedAt < 2000 &&
+    (frame) => now - frame.receivedAt < windowMs &&
       frame.value >= spec.min && frame.value <= spec.max,
   ).slice(-3);
-  const count = connected ? validSamples(performance.now()).length : 0;
+  const now = performance.now();
+  const snapshot = connected && live(now) ? locked.current : null;
+  const count = snapshot ? 3 : connected ? validSamples(now).length : 0;
   const unit = spec.unit || "kg";
   // Tolerance tidak dikirim backend; turunan dari rentang batas (lihat docs/history).
   const round4 = (value) => Math.round(Number(value) * 10000) / 10000;
@@ -99,22 +125,19 @@ export default function WeightGate({
   }, []);
   gateRef.current = {
     async measurement() {
-      const now = performance.now();
-      const valid = validSamples(now);
-      if (!connected || document.hidden || !scale.getReading() || valid.length < 3) {
+      if (!connected || document.hidden || !scale.getReading() || !live(performance.now())) {
+        reset();
         throw new Error(lang === "en"
-          ? "Wait for 3 in-range samples within 2 seconds."
-          : "Tunggu 3 sampel dalam batas berat selama 2 detik terakhir.");
+          ? "No recent load reading. Check the scale and item."
+          : "Belum ada data beban terbaru. Periksa timbangan dan barang.");
       }
-      const reading = valid.at(-1);
+      if (!locked.current) {
+        throw new Error(lang === "en"
+          ? "Wait for 3 in-range samples to lock the weight."
+          : "Tunggu 3 sampel dalam batas untuk mengunci berat.");
+      }
+      const { reading, measurement } = locked.current;
       const version = reading.receivedAt;
-      const measurement = {
-        raw: reading.raw,
-        age_ms: now - reading.receivedAt,
-        previous: valid.slice(0, 2).map(({ raw, receivedAt }) => ({
-          raw, age_ms: now - receivedAt,
-        })),
-      };
       const attemptGeneration = generation.current;
       let check = verified.current;
       if (
@@ -151,7 +174,7 @@ export default function WeightGate({
       }
       if (
         generation.current !== attemptGeneration || document.hidden ||
-        !scale.getReading() ||
+        !scale.getReading() || !live(performance.now()) ||
         !(Date.now() - Date.parse(check.created_at) <= 60000) ||
         reading.value !== Number(check.measured_kg)
       ) {
@@ -215,6 +238,11 @@ export default function WeightGate({
               {lang === "en" ? "Valid samples" : "Sampel valid"} {count}/3
               {count === 3 && (lang === "en" ? " · Ready to save" : " · Siap disimpan")}
             </p>
+            {snapshot && (
+              <p className="mt-1 font-semibold text-primary-ink">
+                {lang === "en" ? "Locked weight" : "Berat terkunci"} {snapshot.reading.value.toFixed(4)} {unit}
+              </p>
+            )}
             {serialIssue ? (
               <p role="alert" className="mt-2 text-sm text-danger-ink">
                 {serialIssue}
