@@ -59,3 +59,34 @@ test('legacy detail path redirects to the public detail path', async ({ request 
   expect(response.status()).toBe(307);
   expect(new URL(response.headers().location, response.url()).pathname).toBe('/display/line-123');
 });
+
+test('display retries and isolates failed lines while retaining previous totals', async ({ page }) => {
+  const lines = [1, 2, 3, 4].map(id => ({ id, line: 'LINE IDU ' + id }));
+  let phase = 0;
+  let retries = 0;
+  await page.clock.install();
+  await page.route('**/line', route => route.fulfill({ json: { data: lines } }));
+  await page.route('**/rdps/dashboard?*', route => {
+    const name = new URL(route.request().url()).searchParams.get('keyword');
+    if (name === lines[0].line && phase === 0) {
+      retries++;
+      return route.fulfill({ status: 503, json: {} });
+    }
+    if (name === lines[1].line && phase === 1) return route.abort();
+    return route.fulfill({ json: { data: [{ total: 42 + phase }] } });
+  });
+  await page.goto('/display');
+  const card = index => page.getByRole('link').filter({ hasText: lines[index].line });
+  await expect(card(0)).toContainText('Belum tersedia');
+  expect(retries).toBe(2);
+  await expect(card(3)).toContainText('42');
+  phase = 1;
+  await page.clock.fastForward(15000);
+  await expect(card(0)).toContainText('43');
+  await expect(card(1)).toContainText('Data terakhir');
+  await expect(card(1)).toContainText('42');
+  phase = 2;
+  await page.clock.fastForward(15000);
+  await expect(card(1)).toContainText('44');
+  await expect(card(1)).toContainText('Aktif');
+});

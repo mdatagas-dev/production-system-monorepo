@@ -23,6 +23,58 @@ import {
 const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 const POLL_MS = 15_000;
+const BATCH_SIZE = 3;
+
+async function fetchData(path, signal) {
+  for (let attempt = 0; ; attempt++) {
+    if (signal.aborted) throw new Error("Display request cancelled");
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal.addEventListener("abort", abort);
+    const timeout = setTimeout(abort, 5000);
+    try {
+      const res = await fetch(apiBaseUrl + path, { cache: "no-store", signal: controller.signal });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const result = await res.json();
+      if (result?.error || !Array.isArray(result?.data)) throw new Error("Invalid display data");
+      return result;
+    } catch (error) {
+      if (signal.aborted || attempt >= 1) throw error;
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", abort);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+const fetchDashboard = (line, signal) =>
+  fetchData("/rdps/dashboard?keyword=" + encodeURIComponent(line), signal);
+
+async function loadSummaries(lines, signal) {
+  const visible = lines.filter(({ line, display }) => line && display !== false);
+  const summaries = [];
+  for (let i = 0; i < visible.length; i += BATCH_SIZE) {
+    if (signal.aborted) throw new Error("Display request cancelled");
+    const batch = visible.slice(i, i + BATCH_SIZE);
+    const results = await Promise.allSettled(batch.map(({ line }) => fetchDashboard(line, signal)));
+    results.forEach((result, index) => {
+      const { id, line } = batch[index];
+      if (result.status === "rejected") {
+        summaries.push({ id, line, stale: true });
+        return;
+      }
+      const { data } = result.value;
+      summaries.push({
+        id, line,
+        total: data.reduce((sum, model) => sum + (Number(model?.total) || 0), 0),
+        target: Math.max(0, ...data.map((model) => Number(model?.suph) || 0)),
+      });
+    });
+  }
+  return summaries;
+}
+
 const SHIFT_SLOTS = Array.from({ length: 24 }, (_, hour) => ({
   start: String(hour).padStart(2, "0") + ":00",
   end: hour === 23 ? "23:59" : String(hour + 1).padStart(2, "0") + ":00",
@@ -219,11 +271,12 @@ function LinePicker({ error, lines }) {
           </p>
         </div>
 
-        {error ? (
-          <div className="rounded-2xl border border-error/30 bg-error-container/20 p-6 text-center text-error">
-            {error}
+        {error && (
+          <div role="alert" className="mb-4 rounded-2xl border border-error/30 bg-error-container/20 p-6 text-center text-error">
+            {error}{lines && ". Menampilkan data terakhir."}
           </div>
-        ) : !lines ? (
+        )}
+        {!lines && error ? null : !lines ? (
           <div className="rounded-2xl border border-outline-variant bg-surface p-12 text-center text-on-surface-variant">
             Memuat data line produksi…
           </div>
@@ -244,7 +297,8 @@ function LinePicker({ error, lines }) {
                       : "sm:grid-cols-2 lg:grid-cols-3"
                 }`}>
             {group.lines.map((item) => {
-              const isLive = Boolean(item.total);
+              const stale = item.stale || Boolean(error);
+              const isLive = !stale && Boolean(item.total);
               return (
                 <a
                   key={item.line}
@@ -268,13 +322,13 @@ function LinePicker({ error, lines }) {
                             isLive ? "bg-success animate-pulse" : "bg-on-surface-variant"
                           }`}
                         />
-                        {isLive ? "Aktif" : "Standby"}
+                        {stale ? (item.total == null ? "Belum tersedia" : "Data terakhir") : isLive ? "Aktif" : "Standby"}
                       </span>
                     </div>
 
                     <div className="my-3">
                       <div className={`${inter.className} text-4xl font-extrabold text-primary tracking-tight tabular-nums`}>
-                        {item.total}
+                        {item.total ?? "—"}
                         <span className="text-sm font-normal text-on-surface-variant ml-2">
                           unit shift
                         </span>
@@ -325,72 +379,60 @@ export default function DisplayPage() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let loading = false;
+    setLines(null);
+    setResponse(null);
+    setSelectedLine("");
+    setLastUpdated(null);
+    setError("");
+
     const load = async () => {
+      if (loading) return;
+      loading = true;
       try {
         let resolvedLine = requestedLine;
-        if (id) {
-          const master = await fetch(apiBaseUrl + "/line", { cache: "no-store" }).then((res) => res.json());
-          if (cancelled) return;
-          const selected = master?.data?.find((item) => String(item.id) === id && item.display !== false);
-          if (!selected?.line) {
-            setError("Line tidak ditemukan atau tidak ditampilkan");
-            return;
+        if (id || !requestedLine) {
+          const { data } = await fetchData("/line", signal);
+          if (signal.aborted) return;
+          if (id) {
+            const selected = data.find((item) => String(item.id) === id && item.display !== false);
+            if (!selected?.line) {
+              setResponse(null);
+              setSelectedLine("");
+              setError("Line tidak ditemukan atau tidak ditampilkan");
+              return;
+            }
+            resolvedLine = selected.line;
+          } else {
+            const summaries = await loadSummaries(data, signal);
+            if (signal.aborted) return;
+            setLines((previous) => summaries.map((item) => {
+              if (!item.stale) return item;
+              const cached = previous?.find((row) => row.id === item.id && row.line === item.line);
+              return { ...cached, ...item };
+            }));
           }
-          resolvedLine = selected.line;
-          setSelectedLine(resolvedLine);
-        }
-        const result = await fetch(
-          resolvedLine
-            ? apiBaseUrl + "/rdps/dashboard?keyword=" + encodeURIComponent(resolvedLine)
-            : apiBaseUrl + "/line",
-          { cache: "no-store" }
-        ).then((res) => res.json());
-
-        if (cancelled) return;
-        if (result?.error || !Array.isArray(result?.data)) {
-          setError(result?.error || "Gagal memuat data dashboard");
-          return;
         }
         if (resolvedLine) {
+          const result = await fetchDashboard(resolvedLine, signal);
+          if (signal.aborted) return;
+          setSelectedLine(resolvedLine);
           setResponse(result);
-        } else {
-          const summaries = await Promise.all(
-            result.data
-              .filter(({ line: name, display }) => name && display !== false)
-              .map(async ({ id, line: subline }) => {
-                const dashboard = await fetch(
-                  apiBaseUrl + "/rdps/dashboard?keyword=" + encodeURIComponent(subline),
-                  { cache: "no-store" }
-                ).then((res) => res.json());
-                const data = dashboard?.data || [];
-                return {
-                  id,
-                  line: subline,
-                  total: data.reduce(
-                    (sum, model) => sum + (Number(model.total) || 0),
-                    0
-                  ),
-                  target: Math.max(
-                    0,
-                    ...data.map((model) => Number(model.suph) || 0)
-                  ),
-                };
-              })
-          );
-          if (cancelled) return;
-          setLines(summaries);
         }
         setLastUpdated(new Date());
         setError("");
       } catch {
-        if (!cancelled) setError("Gagal memuat data dashboard");
+        if (!signal.aborted) setError("Gagal memuat data dashboard");
+      } finally {
+        loading = false;
       }
     };
     load();
     const poll = setInterval(load, POLL_MS);
     return () => {
-      cancelled = true;
+      controller.abort();
       clearInterval(poll);
     };
   }, [id, requestedLine]);
