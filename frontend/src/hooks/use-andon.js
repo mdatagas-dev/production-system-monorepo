@@ -1,5 +1,6 @@
 "use client";
 
+import { claimPort } from "@/lib/serial-port-lock.mjs";
 import { useEffect, useRef, useState } from "react";
 import { createAndon } from "@/lib/andon.mjs";
 
@@ -24,35 +25,58 @@ function disableAutoConnect() {
 
 export function useAndon() {
   const active = useRef(null);
+  const connectRef = useRef(null);
+  const retry = useRef(null);
+  const selected = useRef(null);
+  const paused = useRef(false);
   const mounted = useRef(false);
   const [status, setStatus] = useState("disconnected");
   const [state, setState] = useState("IDLE");
   const [error, setError] = useState("");
 
+  const finish = async (attempt, off = false) => {
+    if (attempt.closing) return attempt.closing;
+    attempt.failed = true;
+    attempt.closing = (async () => {
+      try { await attempt.controller?.close(off); }
+      finally {
+        attempt.release?.();
+        if (active.current === attempt) active.current = null;
+      }
+    })();
+    return attempt.closing;
+  };
+
   const connect = async (savedPort) => {
     if (active.current || !window.isSecureContext || !("serial" in navigator)) return;
     const attempt = {};
     active.current = attempt;
-    const current = () => mounted.current && active.current === attempt;
+    const current = () => mounted.current && active.current === attempt && !attempt.failed;
     setStatus("connecting");
     setError("");
+    const fail = async cause => {
+      if (!current()) return;
+      const cancelled = cause.name === "NotFoundError" && !attempt.port;
+      setStatus(cancelled ? "disconnected" : "error");
+      if (!cancelled) setError(cause.message);
+      await finish(attempt);
+      if (mounted.current && !active.current && (savedPort || selected.current)) retry.current?.();
+    };
+    attempt.fail = fail;
     try {
       attempt.port = savedPort || await navigator.serial.requestPort();
       if (!current()) return;
+      const release = await claimPort(attempt.port, navigator.locks, "gas.scalePort", window);
+      if (!current()) { release(); return; }
+      attempt.release = release;
       attempt.controller = createAndon(attempt.port, {
         onState(next) { if (current()) setState(next); },
-        onError(cause) {
-          if (!current()) return;
-          attempt.failed = true;
-          setStatus("error");
-          setError(`${cause.message}. Periksa USB, lalu hubungkan ulang.`);
-          void attempt.controller.close(false).then(() => {
-            if (active.current === attempt) active.current = null;
-          });
-        },
+        onError: fail,
       });
       await attempt.controller.start();
-      if (!current() || attempt.failed) return;
+      if (!current()) return;
+      selected.current = attempt.port;
+      paused.current = false;
       setStatus("connected");
       if (!savedPort) {
         disableAutoConnect();
@@ -60,82 +84,89 @@ export function useAndon() {
           const ports = await navigator.serial.getPorts();
           const { usbVendorId, usbProductId } = attempt.port.getInfo();
           const info = { usbVendorId, usbProductId };
-          if (current() && !attempt.failed && uniquePort(ports, info) === attempt.port) {
+          if (current() && uniquePort(ports, info) === attempt.port) {
             window.localStorage.setItem(PORT_KEY, JSON.stringify(info));
           }
         } catch { /* Keep the verified connection even without storage. */ }
       }
     } catch (cause) {
-      if (current()) {
-        setStatus(cause.name === "NotFoundError" ? "disconnected" : "error");
-        if (cause.name !== "NotFoundError") setError(`${cause.message}. Pilih port Arduino, bukan timbangan.`);
-      }
-      await attempt.controller?.close(false);
-      if (active.current === attempt) active.current = null;
+      await fail(cause);
     }
   };
 
+  connectRef.current = connect;
+
   useEffect(() => {
     mounted.current = true;
-    if (!window.isSecureContext || !("serial" in navigator)) setStatus("unsupported");
-    let cancelled = false;
-    let retryTimer;
+    if (!window.isSecureContext || !navigator.serial) setStatus("unsupported");
+    let cancelled = false, timer, delay = 1000;
+    function schedule() {
+      if (cancelled || paused.current || active.current || timer !== undefined) return;
+      setStatus("reconnecting");
+      timer = setTimeout(restore, delay);
+      delay = Math.min(delay * 2, 30000);
+    }
+    retry.current = schedule;
     async function restore() {
-      if (!window.isSecureContext || !navigator.serial) return;
+      clearTimeout(timer);
+      timer = undefined;
+      if (cancelled || paused.current || active.current || !window.isSecureContext || !navigator.serial) return;
       try {
-        if (active.current) {
-          if (active.current.failed) {
-            clearTimeout(retryTimer);
-            retryTimer = setTimeout(restore, 500);
-          }
+        const ports = await navigator.serial.getPorts();
+        if (cancelled || paused.current || active.current) return;
+        const previous = selected.current;
+        let port = ports.find(candidate => candidate === previous);
+        if (!port) {
+          const saved = window.localStorage.getItem(PORT_KEY);
+          const info = saved === null ? NANO_USB : JSON.parse(saved);
+          port = uniquePort(ports, info);
+          if (previous && uniquePort([previous], info) !== previous) return;
+        }
+        if (!port) {
+          if (previous) schedule();
           return;
         }
-        const saved = window.localStorage.getItem(PORT_KEY);
-        const info = saved === null ? NANO_USB : JSON.parse(saved);
-        if (!info) return;
-        const ports = await navigator.serial.getPorts();
-        const port = uniquePort(ports, info);
-        const scale = JSON.parse(window.localStorage.getItem("gas.scalePort"));
-        if (port && uniquePort(ports, scale) === port) return;
-        if (!cancelled && port && window.localStorage.getItem(PORT_KEY) === saved) await connect(port);
-      } catch { /* Manual selection remains available. */ }
+        let scale;
+        try { scale = JSON.parse(window.localStorage.getItem("gas.scalePort")); }
+        catch { /* Same-object reconnect can work without storage. */ }
+        if (uniquePort(ports, scale) === port) return;
+        await connectRef.current(port);
+        if (active.current && !active.current.failed) delay = 1000;
+      } catch {
+        if (selected.current) schedule();
+      }
     }
-    navigator.serial?.addEventListener("connect", restore);
+    const attached = () => { delay = 1000; return restore(); };
+    navigator.serial?.addEventListener("connect", attached);
     void restore();
-    const detached = (event) => {
+    const detached = event => {
       const attempt = active.current;
-      if (attempt?.port !== event.target) return;
-      attempt.failed = true;
-      setStatus("error");
-      setError("Andon terputus. Periksa USB, lalu hubungkan ulang.");
-      void attempt.controller?.close(false).then(() => {
-        if (active.current === attempt) active.current = null;
-      });
+      if (attempt?.port === event.target) void attempt.fail(new Error("Andon terputus"));
     };
     navigator.serial?.addEventListener("disconnect", detached);
     return () => {
       cancelled = true;
-      clearTimeout(retryTimer);
-      navigator.serial?.removeEventListener("connect", restore);
+      retry.current = null;
+      clearTimeout(timer);
+      navigator.serial?.removeEventListener("connect", attached);
       mounted.current = false;
       navigator.serial?.removeEventListener("disconnect", detached);
       const attempt = active.current;
       active.current = null;
-      void attempt?.controller?.close();
+      if (attempt) void finish(attempt, true);
     };
   }, []);
 
   const disconnect = async () => {
+    paused.current = true;
+    selected.current = null;
     disableAutoConnect();
     const attempt = active.current;
-    if (!attempt) return;
-    attempt.failed = true;
-    setStatus("disconnecting");
-    await attempt.controller?.close();
-    if (active.current === attempt) {
-      active.current = null;
-      if (mounted.current) setStatus("disconnected");
+    if (attempt) {
+      setStatus("disconnecting");
+      await finish(attempt, true);
     }
+    if (mounted.current && !active.current) setStatus("disconnected");
   };
 
   return { status, state, error, connect: () => connect(), disconnect,

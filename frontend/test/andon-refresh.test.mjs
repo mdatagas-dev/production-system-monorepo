@@ -1,3 +1,4 @@
+import { claimPort } from "../src/lib/serial-port-lock.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -9,7 +10,7 @@ const { code } = transformSync(readFileSync(new URL("../src/hooks/use-andon.js",
 });
 const port = id => ({ getInfo: () => ({ usbVendorId: 123, usbProductId: id }) });
 
-async function mount(storage, ports, opened) {
+async function mount(storage, ports, opened, simulation = {}) {
   const exports = {};
   let effect, status, prompts = 0;
   const listeners = new Map();
@@ -20,13 +21,14 @@ async function mount(storage, ports, opened) {
     removeEventListener(type) { listeners.delete(type); },
   };
   runInNewContext(code, {
-    exports, clearTimeout, setTimeout, navigator: { serial },
+    exports, clearTimeout, setTimeout: simulation.timer ?? setTimeout, navigator: { serial },
     window: { isSecureContext: true, localStorage: {
       getItem: key => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
       removeItem: key => storage.delete(key),
     } },
     require(name) {
+      if (name === "@/lib/serial-port-lock.mjs") return { claimPort };
       if (name === "react") return {
         useRef: current => ({ current }),
         useEffect(fn) { effect = fn; },
@@ -37,8 +39,12 @@ async function mount(storage, ports, opened) {
         },
       };
       assert.equal(name, "@/lib/andon.mjs");
-      return { createAndon: device => ({
-        async start() { opened.push(device); }, async close() {},
+      return { createAndon: (device, callbacks) => ({
+        async start() {
+          opened.push(device);
+          simulation.callbacks = callbacks;
+          if (simulation.busy) throw new Error("busy");
+        }, async close() {},
       }) };
     },
   });
@@ -122,4 +128,51 @@ test("opening scan with an authorized Nano needs no saved choice or click", asyn
   assert.equal(scale.status, "disconnected");
   scale.cleanup();
   assert.equal(opened.length, 1);
+});
+
+test("Andon recovers from busy and heartbeat failure without USB events", async () => {
+  const device = port(7), opened = [], timers = [];
+  const simulation = { busy: true, timer: (fn, delay) => timers.push({ fn, delay }) };
+  const storage = new Map([["gas.andonPort", JSON.stringify(device.getInfo())]]);
+  const page = await mount(storage, [device], opened, simulation);
+  assert.equal(page.status, "reconnecting");
+  assert.equal(timers[0].delay, 1000);
+  simulation.busy = false;
+  await timers.shift().fn();
+  assert.equal(page.status, "connected");
+  await simulation.callbacks.onError(new Error("heartbeat timeout"));
+  assert.equal(page.status, "reconnecting");
+  await timers.shift().fn();
+  assert.equal(page.status, "connected");
+  assert.equal(opened.length, 3);
+  assert.equal(page.prompts, 0);
+  await simulation.callbacks.onError(new Error("timeout"));
+  await page.disconnect();
+  await timers.shift().fn();
+  assert.equal(opened.length, 3);
+  page.cleanup();
+});
+
+test("tabs and roles share one USB lock until release", async () => {
+  const held = new Set();
+  const locks = {
+    async request(key, options, callback) {
+      assert.equal(options.ifAvailable, true);
+      if (held.has(key)) return callback(null);
+      held.add(key);
+      try { await callback({ name: key }); }
+      finally { held.delete(key); }
+    },
+  };
+  const browser = { localStorage: { getItem: () => null } };
+  const release = await claimPort(port(1), locks, "gas.scalePort", browser);
+  await assert.rejects(claimPort(port(1), locks, "gas.andonPort", browser), /digunakan/);
+  const other = await claimPort(port(2), locks, "gas.andonPort", browser);
+  release();
+  await Promise.resolve();
+  const next = await claimPort(port(1), locks, "gas.scalePort", browser);
+  other();
+  next();
+  await Promise.resolve();
+  assert.equal(held.size, 0);
 });

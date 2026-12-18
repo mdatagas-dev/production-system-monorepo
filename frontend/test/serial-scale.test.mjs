@@ -1,3 +1,4 @@
+import { claimPort } from "../src/lib/serial-port-lock.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -76,6 +77,7 @@ function harness(ports, autoConnect = true, chooseScale = true, storage = new Ma
     setTimeout: (fn, delay) => addTimer(fn, delay), clearTimeout: (id) => timers.delete(id),
     setInterval: (fn, delay) => addTimer(fn, delay, true), clearInterval: (id) => timers.delete(id),
     require(name) {
+      if (name === "@/lib/serial-port-lock.mjs") return { claimPort };
       if (name === "react") return react;
       if (name === "@/lib/serial-session.mjs") return { createSerialSession };
       if (name === "@/lib/scale-parser.mjs") return { createScaleDecoder };
@@ -296,4 +298,46 @@ test("cleanup while a port is opening waits for release and does not start anoth
   release(); await cleanup;
   assert.equal(device.opens, 1);
   assert.equal(device.closes, 1);
+});
+
+test("automatically recovers after repeated USB port replacement without opening Andon", async () => {
+  let scale = port();
+  const h = harness([scale]);
+  await h.flush();
+  const andon = port({ usbVendorId: 234, usbProductId: 567 });
+  for (let cycle = 0; cycle < 3; cycle++) {
+    scale.send();
+    await h.flush();
+    assert.equal(h.scale.getReading().value, 10);
+    scale.available = false;
+    h.serial.emit("disconnect", scale);
+    await h.flush();
+    assert.equal(scale.closes, 1);
+    scale = port();
+    h.serial.ports = [andon, scale];
+    h.serial.emit("connect", scale);
+    await h.flush();
+    assert.equal(h.serial.prompts, 1);
+    await h.advance(3000);
+    assert.equal(h.scale.status, "reading");
+    assert.equal(h.scale.getReading(), null);
+    assert.equal(scale.opens, 1);
+    assert.equal(andon.opens, 0);
+  }
+  await h.destroy();
+});
+
+test("scale never opens a reserved Andon port and allows manual recovery", async () => {
+  const andon = port(), scale = port({ usbVendorId: 2, usbProductId: 3 });
+  const storage = new Map([["gas.andonPort", JSON.stringify(andon.getInfo())]]);
+  const h = harness([andon], true, true, storage);
+  await h.flush();
+  await h.advance(3000);
+  assert.equal(andon.opens, 0);
+  h.serial.ports.push(scale);
+  h.serial.chosen = scale;
+  void h.scale.connect(settings);
+  await h.flush();
+  assert.equal(h.scale.status, "reading");
+  await h.destroy();
 });

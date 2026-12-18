@@ -75,7 +75,7 @@ export default function WeightGate({
     },
   });
   const connected = scale.status === "reading";
-  const connecting = ["connecting", "reconnecting"].includes(scale.status);
+  const connecting = scale.status === "connecting";
   // Port terbuka ≠ data masuk; gagal parse/frame harus terlihat di card.
   const serialIssue = scale.frameError || scale.error;
   const connectionLabel = connected
@@ -88,8 +88,8 @@ export default function WeightGate({
         : "Menghubungkan…"
       : scale.status === "reconnecting"
         ? lang === "en"
-          ? "Reconnecting…"
-          : "Menyambung ulang…"
+          ? "Retrying… Choose scale"
+          : "Mencoba ulang… Pilih timbangan"
         : lang === "en"
           ? "Connect scale"
           : "Hubungkan timbangan";

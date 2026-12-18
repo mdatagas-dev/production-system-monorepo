@@ -35,7 +35,7 @@ function loadComponent(filename, mocks = {}) {
             ...rest,
             "aria-pressed": props["aria-pressed"],
             "aria-busy": isLoading,
-            disabled: props.disabled,
+            disabled: props.disabled || isLoading,
             title: props.title,
             onClick: props.onClick,
           }, props.children || props.title);
@@ -93,7 +93,8 @@ test("scale button reports connection state and busy states", () => {
       registration: { id: 1 }, spec: { min: 1, max: 3 }, gateRef: {}, cycle: 0, connectionTarget: target,
     }));
     const button = renderToStaticMarkup(target.children);
-    const busy = ["connecting", "reconnecting"].includes(status);
+    const busy = status === "connecting";
+    if (status === "reconnecting") assert.doesNotMatch(button, /disabled/);
     assert.equal(button.includes('aria-busy="true"'), busy);
     assert.equal(button.includes('aria-pressed="true"'), status === "reading");
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { claimPort } from "@/lib/serial-port-lock.mjs";
 import { useEffect, useRef, useState } from "react";
 import { createSerialSession } from "@/lib/serial-session.mjs";
 import { createScaleDecoder } from "@/lib/scale-parser.mjs";
@@ -110,6 +111,8 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
       selectedPort.current = port;
       paused.current = false;
       attempt.port = port;
+      attempt.release = await claimPort(port, navigator.locks, "gas.andonPort", window);
+      if (!current()) return;
       const decode = createScaleDecoder((next) => {
         if (!current()) return;
         if (readingRef.current?.raw !== next.raw) readingVersion.current++;
@@ -148,6 +151,7 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
         setError(`${cause.name}: ${cause.message}`);
       }
     } finally {
+      attempt.release?.();
       if (active.current === attempt) {
         active.current = null;
         clearReading();
@@ -184,13 +188,16 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
         const ports = await serial.getPorts();
         if (stopped || paused.current || active.current) return;
         // Only restore a prior explicit choice; permission alone may belong to Andon.
-        const port = selectedPort.current
-          ? ports.find((port) => port === selectedPort.current)
-          : restoreScalePort(ports);
+        const previous = selectedPort.current;
+        const remembered = restoreScalePort(ports);
+        let port = ports.find(candidate => candidate === previous);
+        if (!port && remembered && (!previous || matchingScalePorts([remembered], previous.getInfo()).length)) {
+          port = remembered;
+        }
         if (port) {
           if (await connectRef.current(settings, port)) delay = 1000;
         }
-        if (!stopped && !paused.current && selectedPort.current) setStatus("reconnecting");
+        if (!stopped && !paused.current && !active.current && selectedPort.current) setStatus("reconnecting");
       } catch (cause) {
         if (!stopped) setError(`${cause.name}: ${cause.message}`);
       } finally {
@@ -210,7 +217,7 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
       if (paused.current || attempt?.port !== event.target) return;
       attempt.cancelled = true;
       clearReading();
-      setStatus("reconnecting");
+      setStatus("disconnecting");
       attempt.session?.close().catch(() => {});
       delay = 1000;
     };

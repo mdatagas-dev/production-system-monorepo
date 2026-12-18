@@ -33,6 +33,7 @@ export default function ScanProdPage() {
   const en = lang === "en";
   const andonLabel = {
     disconnected: en ? "Connect Andon" : "Hubungkan Andon",
+    reconnecting: en ? "Retrying… Choose Andon" : "Mencoba ulang… Pilih Andon",
     connecting: en ? "Connecting Andon…" : "Menghubungkan Andon…",
     connected: en ? "Disconnect Andon" : "Putuskan Andon",
     disconnecting: en ? "Disconnecting Andon…" : "Memutuskan Andon…",
