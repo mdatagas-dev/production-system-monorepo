@@ -7,6 +7,24 @@ import { createScaleDecoder } from "@/lib/scale-parser.mjs";
 
 const SCALE_PORT_KEY = "gas.scalePort";
 
+const LOG_KEY = "gas.scaleLog";
+
+export function scaleLog() {
+  try {
+    const entries = JSON.parse(window.localStorage.getItem(LOG_KEY));
+    if (Array.isArray(entries)) return entries.slice(-50).filter(entry => typeof entry === "string");
+  } catch { /* Storage may be disabled. */ }
+  return [];
+}
+
+function record(event) {
+  try {
+    const entries = scaleLog().slice(-49);
+    entries.push(new Date().toISOString() + " " + event.slice(0, 200));
+    window.localStorage.setItem(LOG_KEY, JSON.stringify(entries));
+  } catch { /* Diagnostics must never interrupt weighing. */ }
+}
+
 function matchingScalePorts(ports, info) {
   if (![info?.usbVendorId, info?.usbProductId].every(value => Number.isInteger(value) && value >= 0 && value <= 65535)) return [];
   return ports.filter(port => {
@@ -42,7 +60,7 @@ function rememberScalePort(port, ports) {
   } catch { /* A storage failure must not interrupt an open scale connection. */ }
 }
 
-export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = false, settings }) {
+export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = false, watchdog = false, settings }) {
   const active = useRef(null);
   const selectedPort = useRef(null);
   const paused = useRef(false);
@@ -70,6 +88,8 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
     mounted.current = true;
     if (!window.isSecureContext || !("serial" in navigator)) setStatus("unsupported");
     const refresh = setInterval(() => {
+      const attempt = active.current;
+      if (attempt?.watch && !attempt.cancelled) attempt.watch();
       setReading(readingRef.current);
       setNow(performance.now());
     }, 200);
@@ -88,6 +108,7 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
     if (autoConnect) forgetScalePort();
     const attempt = active.current;
     if (!attempt) return;
+    if (watchdog) record("Diputus manual");
     attempt.cancelled = true;
     clearReading();
     setStatus("disconnecting");
@@ -111,10 +132,19 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
       selectedPort.current = port;
       paused.current = false;
       attempt.port = port;
+      if (watchdog) record(authorizedPort ? "Mencoba port tersimpan" : "Port dipilih manual");
       attempt.release = await claimPort(port, navigator.locks, "gas.andonPort", window);
       if (!current()) return;
+      let lastByte, lastValid, warned = false, lastError = -Infinity;
+      const logIssue = message => {
+        if (!watchdog || performance.now() - lastError < 5000) return;
+        lastError = performance.now();
+        record(message);
+      };
       const decode = createScaleDecoder((next) => {
         if (!current()) return;
+        if (watchdog && lastValid === undefined) record("Data valid pertama");
+        lastValid = next.receivedAt;
         if (readingRef.current?.raw !== next.raw) readingVersion.current++;
         readingRef.current = next;
         callbacks.current.onReading?.(next);
@@ -123,21 +153,49 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
       }, (cause) => {
         if (!current()) return;
         clearReading();
+        logIssue("Parser " + cause.message);
         setFrameError(cause.message);
       });
       attempt.session = createSerialSession(port, (bytes) => {
         if (!current()) return;
-        decode(bytes, performance.now());
+        lastByte = performance.now();
+        warned = false;
+        decode(bytes, lastByte);
         callbacks.current.onBytes?.(bytes);
       }, (cause) => {
         if (!current()) return;
         clearReading();
+        logIssue("Baca " + cause.message);
         setError(`Read failed: ${cause.message}`);
       });
       callbacks.current.onConnect?.({ ...settings, ...port.getInfo() });
       const { finished } = await attempt.session.start(settings);
       opened = true;
       if (current()) setStatus("reading");
+      if (watchdog && autoConnect && current()) {
+        const started = performance.now();
+        record("Port terbuka");
+        attempt.watch = () => {
+          const now = performance.now();
+          const silent = now - (lastByte ?? started);
+          if (silent < 3000) return;
+          if (!warned) {
+            warned = true;
+            clearReading();
+            setFrameError("");
+            setError("Tidak ada data serial selama 3 detik.");
+            record(lastByte === undefined ? "Belum ada byte" : "Aliran data berhenti");
+          }
+          if (silent < 5000) return;
+          attempt.cancelled = true;
+          opened = lastValid !== undefined;
+          record("Buka ulang setelah 5 detik tanpa data. Data valid terakhir " +
+            (lastValid === undefined ? "belum ada" : Math.round(now - lastValid) + " ms lalu"));
+          setStatus("reconnecting");
+          setError("Data timbangan terhenti. Mencoba menyambung ulang.");
+          void attempt.session.close().catch(() => {});
+        };
+      }
       if (autoConnect && current()) {
         try {
           const ports = await navigator.serial.getPorts();
@@ -145,8 +203,10 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
         } catch { /* Keep reading if the browser cannot enumerate permissions. */ }
       }
       await finished;
+      if (watchdog && current()) record("Aliran serial ditutup");
     } catch (cause) {
       if (current() && cause.name !== "NotFoundError") {
+        if (watchdog) record(cause.name + " " + cause.message);
         failed = true;
         setError(`${cause.name}: ${cause.message}`);
       }
@@ -215,6 +275,7 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
     const detached = (event) => {
       const attempt = active.current;
       if (paused.current || attempt?.port !== event.target) return;
+      if (watchdog) record("USB terputus");
       attempt.cancelled = true;
       clearReading();
       setStatus("disconnecting");
@@ -231,7 +292,7 @@ export function useSerialScale({ onBytes, onConnect, onReading, autoConnect = fa
       serial.removeEventListener("connect", attached);
       serial.removeEventListener("disconnect", detached);
     };
-  }, [autoConnect, settings]);
+  }, [autoConnect, settings, watchdog]);
 
   return { status, error, frameError, reading, now, connect, disconnect,
     getReadingVersion: () => readingVersion.current,

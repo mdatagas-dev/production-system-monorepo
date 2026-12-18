@@ -37,7 +37,7 @@ function port(info = { usbVendorId: 123, usbProductId: 456 }) {
 }
 
 // Run the real hook/session with a tiny hook clock; no browser or hardware required.
-function harness(ports, autoConnect = true, chooseScale = true, storage = new Map()) {
+function harness(ports, autoConnect = true, chooseScale = true, storage = new Map(), watchdog = false) {
   const slots = [], timers = new Map(), listeners = new Map();
   let cursor = 0, time = 0, id = 0, dirty = false, pendingEffects = [], value, destroyed = false;
   const serial = {
@@ -86,7 +86,7 @@ function harness(ports, autoConnect = true, chooseScale = true, storage = new Ma
   });
   const render = () => {
     cursor = 0; dirty = false;
-    value = exports.useSerialScale({ autoConnect, settings });
+    value = exports.useSerialScale({ autoConnect, settings, watchdog });
     const effects = pendingEffects; pendingEffects = [];
     for (const slot of effects) { slot.cleanup?.(); slot.cleanup = slot.effect(); }
   };
@@ -339,5 +339,59 @@ test("scale never opens a reserved Andon port and allows manual recovery", async
   void h.scale.connect(settings);
   await h.flush();
   assert.equal(h.scale.status, "reading");
+  await h.destroy();
+});
+
+test("watchdog clears stale measurements and reopens the same port after silence", async () => {
+  const device = port(), h = harness([device], true, true, new Map(), true);
+  await h.flush();
+  for (let i = 0; i < 10; i++) {
+    device.send();
+    await h.advance(400);
+  }
+  assert.equal(h.scale.getReading().value, 10);
+  await h.advance(3000);
+  assert.equal(h.scale.getReading(), null);
+  assert.match(h.scale.error, /3 detik/);
+  await h.advance(3000);
+  assert.equal(device.closes, 1);
+  assert.equal(device.opens, 2);
+  assert.equal(h.serial.prompts, 1);
+  device.send();
+  await h.flush();
+  await h.advance(200);
+  assert.equal(h.scale.reading.value, 10);
+  assert.match(h.storage.get("gas.scaleLog"), /Buka ulang/);
+  await h.scale.disconnect();
+  await h.advance(30000);
+  assert.equal(device.opens, 2);
+  await h.destroy();
+});
+
+test("continuous malformed frames are logged without cycling the USB port", async () => {
+  const device = port(), h = harness([device], true, true, new Map(), true);
+  await h.flush();
+  for (let i = 0; i < 15; i++) {
+    device.send("invalid");
+    await h.advance(1000);
+  }
+  assert.equal(device.opens, 1);
+  assert.match(h.scale.frameError, /malformed/);
+  assert.match(h.storage.get("gas.scaleLog"), /Parser/);
+  await h.destroy();
+});
+
+test("silent from startup retries with backoff and keeps a bounded log", async () => {
+  const device = port(), storage = new Map([["gas.scaleLog", JSON.stringify(Array(50).fill("old"))]]);
+  storage.set("gas.scalePort", JSON.stringify(device.getInfo()));
+  const h = harness([device], true, false, storage, true);
+  await h.flush();
+  await h.advance(6000);
+  assert.equal(device.opens, 2);
+  await h.advance(6000);
+  assert.equal(device.opens, 2);
+  await h.advance(1000);
+  assert.equal(device.opens, 3);
+  assert.equal(JSON.parse(storage.get("gas.scaleLog")).length, 50);
   await h.destroy();
 });

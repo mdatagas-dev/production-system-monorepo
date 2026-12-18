@@ -2,10 +2,10 @@
 
 import Button from "@/components/common/Button";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Scale, Unplug } from "lucide-react";
-import { useSerialScale } from "@/hooks/use-serial-scale";
+import { scaleLog, useSerialScale } from "@/hooks/use-serial-scale";
 import fetchWithAuth from "@/lib/fetchWithAuth";
 import apiBaseUrl from "@/lib/urlEndPoint";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -29,6 +29,7 @@ export default function WeightGate({
 }) {
   const { lang = "id" } =
     (typeof useLanguage === "function" ? useLanguage() : null) || {};
+  const [logs, setLogs] = useState([]);
   const verified = useRef(null);
   const pending = useRef(null);
   const generation = useRef(0);
@@ -46,6 +47,7 @@ export default function WeightGate({
   };
   const scale = useSerialScale({
     autoConnect: true,
+    watchdog: true,
     settings: scaleSettings,
     onReading(frame) {
       if (!frame || frame.value <= spec.min * 0.1 || document.hidden) {
@@ -254,6 +256,12 @@ export default function WeightGate({
                   : "Port terbuka, tapi belum ada data berat valid yang diterima."}
               </p>
             ) : null}
+            <details className="mt-2 text-xs text-ink-soft" onToggle={event => {
+              if (event.currentTarget.open) setLogs(scaleLog().reverse());
+            }}>
+              <summary className="cursor-pointer">{lang === "en" ? "Scale log (UTC)" : "Log timbangan (UTC)"}</summary>
+              <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all">{logs.join("\n")}</pre>
+            </details>
           </div>
           <dl className="flex flex-wrap gap-2">
             {limits.map((limit) => (
