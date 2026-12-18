@@ -120,21 +120,31 @@ test("model-master HTTP flow saves failures, consumes one PASS and rejects bypas
     const retry = await request("post", { ...scan, weight_check_id: pass.body.data.id });
     assert.equal(retry.body.data.id, saved.body.data.id);
     assert.equal((await request("post", { ...scan, sn: "UNIT2", weight_check_id: pass.body.data.id })).status, 409);
-    for (const [method, path] of [["PUT", `edit/${saved.body.data.id}`], ["DELETE", `delete/${saved.body.data.id}`]]) {
-      const response = await fetch(`http://127.0.0.1:${server.address().port}/rdps/${path}`, {
-        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(scan),
-      });
-      assert.equal(response.status, 409);
-    }
-    assert.equal(await prisma.recordscan.count({ where: { id_regist: registration.id } }), 1);
+    const scanId = saved.body.data.id;
+    assert.equal((await request(`edit/${scanId}`, scan, "PUT")).status, 409);
+    assert.equal((await request(`delete/${scanId}`, scan, "DELETE")).status, 200);
+    assert.equal(await prisma.recordscan.count({ where: { id_regist: registration.id } }), 0);
+    assert.equal((await prisma.weight_check.findUnique({ where: { scan_id: scanId } })).id, pass.body.data.id);
+    assert.equal((await request("post", { ...scan, weight_check_id: pass.body.data.id })).status, 409);
     const changed = await request("weight-check", { ...payload, request_id: randomUUID() });
     await prisma.model.update({ where: { id: master.id }, data: { weight_max_kg: 0.25 } });
     assert.equal((await request("post", { ...scan, sn: "UNIT2", weight_check_id: changed.body.data.id })).status, 400);
-    await prisma.registscan.update({ where: { id: registration.id }, data: { use_scale: false } });
+    const toggle = use_scale => request("scale-mode", { id_regist: registration.id, use_scale }, "PUT");
+    assert.equal((await toggle("false")).status, 400);
+    const off = await toggle(false);
+    assert.equal(off.status, 200);
+    assert.deepEqual(off.body, { use_scale: false, weight_spec: null });
+    assert.equal((await prisma.registscan.findUnique({ where: { id: registration.id } })).use_scale, false);
     assert.equal((await request("weight-check", { ...payload, request_id: randomUUID() })).status, 409);
     assert.equal((await request("post", { ...scan, sn: "UNIT2", weight_check_id: changed.body.data.id })).status, 409);
     assert.equal((await request("post", { id_regist: registration.id, sn: "UNIT2" })).status, 201);
-    await prisma.registscan.update({ where: { id: registration.id }, data: { use_scale: true, sn: null, sn_motor: "M000" } });
+    const on = await toggle(true);
+    assert.equal(on.body.use_scale, true);
+    assert.equal(on.body.weight_spec.max, 0.25);
+    const optional = await request("post", { id_regist: registration.id, sn: "UNIT3" });
+    assert.equal(optional.status, 201);
+    assert.equal(await prisma.weight_check.findUnique({ where: { scan_id: optional.body.data.id } }), null);
+    await prisma.registscan.update({ where: { id: registration.id }, data: { sn: null, sn_motor: "M000" } });
     const motorCheck = await request("weight-check", { ...payload, request_id: randomUUID() });
     const motorScan = { id_regist: registration.id, sn_motor: "M001", measurement, weight_check_id: motorCheck.body.data.id };
     const motorSaved = await request("post", motorScan);

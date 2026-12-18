@@ -608,6 +608,30 @@ router.get("/history", async (req, res) => {
   });
 });
 
+router.put("/scale-mode", async (req, res) => {
+  const { id_regist, use_scale } = req.body || {};
+  if (!isUuid(id_regist) || typeof use_scale !== "boolean") {
+    return res.status(400).json({ error: "Registrasi dan status timbangan wajib diisi" });
+  }
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "registscan" WHERE "id" = ${id_regist}::uuid FOR UPDATE`;
+      const registration = await tx.registscan.findFirst({ where: { id: id_regist, deleted_at: null } });
+      if (!registration) reject("Registrasi tidak ditemukan", 404);
+      canWeigh(req.user, registration);
+      const weight_spec = await getWeightSpec(tx, { ...registration, use_scale });
+      await tx.registscan.update({ where: { id: id_regist }, data: { use_scale } });
+      return { use_scale, weight_spec };
+    });
+    return res.json(result);
+  } catch (error) {
+    if (!error.status) console.error(error);
+    return res.status(error.status || 500).json({
+      error: error.status ? error.message : "Gagal mengubah status timbangan",
+    });
+  }
+});
+
 router.post("/weight-check", async (req, res) => {
   const { id_regist, request_id, measurement } = req.body || {};
   if (!isUuid(id_regist) || !isUuid(request_id)) {
@@ -693,10 +717,11 @@ router.post("/post", async (req, res) => {
         const value = String(body[key] ?? "").trim();
         searchField[key] = valueRegist.is_rework ? value.toUpperCase() : value;
       }
-      const spec = await getWeightSpec(tx, valueRegist);
+      if (valueRegist.use_scale) canWeigh(req.user, valueRegist);
       let weightCheck;
-      if (spec) {
-        canWeigh(req.user, valueRegist);
+      if (body.weight_check_id !== undefined || body.measurement !== undefined) {
+        const spec = await getWeightSpec(tx, valueRegist);
+        if (!spec) reject("Timbangan dinonaktifkan; muat ulang halaman", 409);
         if (!isUuid(body.weight_check_id)) reject("Timbang dan konfirmasi berat sebelum menyimpan");
         weightCheck = await tx.weight_check.findUnique({ where: { id: body.weight_check_id } });
         if (!weightCheck || weightCheck.id_regist !== id_regist || weightCheck.operator_id !== req.user.id ||
@@ -717,8 +742,7 @@ router.post("/post", async (req, res) => {
         if (checked.verdict !== "PASS" || checked.value !== Number(weightCheck.measured_kg)) {
           reject("Berat berubah atau di luar batas; timbang ulang");
         }
-      } else if (body.weight_check_id) {
-        reject("Spesifikasi berat berubah atau timbangan dinonaktifkan; muat ulang halaman", 409);
+
       }
 
       brandtv = await tx.model.findFirst({
@@ -1043,9 +1067,7 @@ router.delete("/delete/:id", async (req, res) => {
     if (!saved) {
       return res.status(404).json({ error: "Data scan tidak ditemukan" });
     }
-    if (await prisma.weight_check.findUnique({ where: { scan_id: id } })) {
-      return res.status(409).json({ error: "Scan dengan audit berat tidak dapat dihapus" });
-    }
+    // Keep the historical scan UUID on the audit so its PASS cannot be reused.
     const result = await prisma[saved.name].delete({ where: { id } });
     return res
       .status(200)

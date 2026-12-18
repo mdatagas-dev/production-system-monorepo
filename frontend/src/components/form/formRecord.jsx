@@ -15,7 +15,6 @@ export default function FormRecordScanPage({
   onInvalid,
   initialData = {},
   loading,
-  weightRequired = false,
   weightCheck,
   className = "flex flex-col w-full",
   onCancel,
@@ -111,7 +110,7 @@ export default function FormRecordScanPage({
               disabled={!visibleCount}
               isLoading={loading}
               onFocus={() => {
-                if (!weightRequired && !onCancel)
+                if (!onCancel)
                   document.getElementById("form-scan")?.requestSubmit();
               }}
             />

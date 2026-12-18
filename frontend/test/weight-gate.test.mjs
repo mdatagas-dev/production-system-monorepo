@@ -147,12 +147,15 @@ test("Submit snapshots three spaced, nonconsecutive samples and retries the same
     spec: { min: 1, max: 3, freshness_ms: 2000 }, gateRef, cycle: 0,
   }));
   assert.match(html, /Sampel valid 0\/3/);
+  assert.equal(await gateRef.current.measurement(), null);
+  send(-2200, 4);
+  await assert.rejects(gateRef.current.measurement(), /luar batas/);
   send(-2100, 2);
   send(0, 1);
   send(100, 2);
   send(200, 4);
   send(400, 3);
-  await assert.rejects(gateRef.current.measurement(), /3 sampel/);
+  assert.equal(await gateRef.current.measurement(), null);
   assert.equal(requests.length, 0);
   send(600, 4);
   send(800, 2.5);
@@ -166,13 +169,13 @@ test("Submit snapshots three spaced, nonconsecutive samples and retries the same
   assert.equal(result.measurement.previous[0].age_ms, 800);
   send(61600, 0.01);
   send(62000, 2);
-  await assert.rejects(gateRef.current.measurement(), /3 sampel/);
+  assert.equal(await gateRef.current.measurement(), null);
   send(62200, 2);
   send(62400, 2);
   now += 2100;
-  await assert.rejects(gateRef.current.measurement(), /data beban/);
+  assert.equal(await gateRef.current.measurement(), null);
   send(65000, 2);
-  await assert.rejects(gateRef.current.measurement(), /3 sampel/);
+  assert.equal(await gateRef.current.measurement(), null);
 });
 
 test("missing weight never disables SN; only an in-flight submit disables the form", () => {
@@ -180,7 +183,6 @@ test("missing weight never disables SN; only an in-flight submit disables the fo
   for (const loading of [false, true]) {
     const html = renderToStaticMarkup(createElement(FormRecord, {
       validation: { id: 1, sn: "1234567890" },
-      weightRequired: true,
       weightCheck: createElement("button", { type: "button" }, "Weight Check"),
       loading,
     }));

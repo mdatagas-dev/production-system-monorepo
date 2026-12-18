@@ -129,14 +129,14 @@ export default function WeightGate({
     async measurement() {
       if (!connected || document.hidden || !scale.getReading() || !live(performance.now())) {
         reset();
-        throw new Error(lang === "en"
-          ? "No recent load reading. Check the scale and item."
-          : "Belum ada data beban terbaru. Periksa timbangan dan barang.");
+        return null;
       }
       if (!locked.current) {
-        throw new Error(lang === "en"
-          ? "Wait for 3 in-range samples to lock the weight."
-          : "Tunggu 3 sampel dalam batas untuk mengunci berat.");
+        const { value } = scale.getReading();
+        if (value < spec.min || value > spec.max) {
+          throw new Error(lang === "en" ? "Weight outside limits." : "Berat di luar batas.");
+        }
+        return null;
       }
       const { reading, measurement } = locked.current;
       const version = reading.receivedAt;
@@ -237,6 +237,7 @@ export default function WeightGate({
                     : "Menunggu timbangan"}
             </p>
             <p className="mt-2 text-sm text-ink-soft">
+              {!snapshot && (lang === "en" ? "Weight optional · " : "Berat opsional · ")}
               {lang === "en" ? "Valid samples" : "Sampel valid"} {count}/3
               {count === 3 && (lang === "en" ? " · Ready to save" : " · Siap disimpan")}
             </p>

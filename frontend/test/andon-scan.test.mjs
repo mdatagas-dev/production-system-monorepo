@@ -46,8 +46,8 @@ function scanPage({ response = { status: 201, body: { data: { id: "saved" }, mes
         },
         useState(initial) {
           const index = cursor++;
-          // Existing scan page: dataResult is slot 6, bomlist is slot 9.
-          if (!(index in state)) state[index] = index === 6 ? { id: "registration", model: "AC" } : index === 9 ? bom : initial;
+          // Existing scan page: dataResult is slot 8, bomlist is slot 11.
+          if (!(index in state)) state[index] = index === 8 ? { id: "registration", model: "AC" } : index === 11 ? bom : initial;
           return [state[index], (next) => { state[index] = typeof next === "function" ? next(state[index]) : next; }];
         },
       };
@@ -58,6 +58,13 @@ function scanPage({ response = { status: 201, body: { data: { id: "saved" }, mes
       }) };
       if (id === "@/lib/fetchWithAuth") return async (url, options, includeStatus) => {
         if (url.endsWith("/rdps/scan")) return { validation: { id: "registration" } };
+        if (url.endsWith("/rdps/scale-mode")) {
+          const { id_regist, use_scale } = JSON.parse(options.body);
+          assert.equal(id_regist, "registration");
+          assert.equal(options.method, "PUT");
+          events.push(use_scale ? "ON" : "OFF");
+          return { use_scale, weight_spec: use_scale ? { revision: "test" } : null };
+        }
         assert.equal(includeStatus, true);
         events.push("POST");
         if (fails) throw new Error("Network lost");
@@ -89,8 +96,18 @@ function scanPage({ response = { status: 201, body: { data: { id: "saved" }, mes
   assert.ok(form);
   return {
     layout: find(tree, "div"), form,
+    scaleMode(enabled) {
+      cursor = refCursor = effectCursor = 0;
+      const page = exports.default();
+      const radios = find(page, "fieldset").props.children[2].props.children;
+      return radios[enabled ? 0 : 1].props.children[0].props.onChange();
+    },
+    currentForm() {
+      cursor = refCursor = effectCursor = 0;
+      return find(exports.default()).props;
+    },
     notice: find(tree, "p", "andon-notice"), andonButton: find(tree, Button), Button, Siren, Unplug,
-    events, sounds, get feedback() { return state[7]; },
+    events, sounds, get feedback() { return state[9]; },
     invalid: form.props.onInvalid,
     render() {
       cursor = refCursor = effectCursor = 0;
@@ -216,4 +233,16 @@ test("fetch helper preserves existing responses and optionally exposes HTTP stat
   const response = await module.exports("http://test", {}, true);
   assert.equal(response.status, 409);
   assert.equal(response.body.error, "Duplicate");
+});
+
+test("scale OFF removes the weight gate and ON restores it", async () => {
+  const page = scanPage();
+  await page.scaleMode(true);
+  assert.ok(page.currentForm().weightCheck);
+  await page.scaleMode(false);
+
+  assert.equal(page.currentForm().weightCheck, null);
+  await page.scaleMode(true);
+  assert.ok(page.currentForm().weightCheck);
+  assert.deepEqual(page.events, ["ON", "OFF", "ON"]);
 });

@@ -8,6 +8,6 @@ echo "backend   -> http://localhost:3001"
 echo
 
 (cd frontend && npm run dev) &
-(cd backend && node src/index.js) &
+(cd backend && node --watch src/index.js) &
 
 wait

@@ -47,6 +47,9 @@ export default function ScanProdPage() {
   const snRef = useRef(null);
   const weightGateRef = useRef(null);
   const submitRef = useRef(false);
+  const [changingScale, setChangingScale] = useState(false);
+  const [scaleError, setScaleError] = useState("");
+  const loadVersion = useRef(0);
   const [weightSpec, setWeightSpec] = useState(null);
   const [weightCycle, setWeightCycle] = useState(0);
   const [scaleControlsTarget, setScaleControlsTarget] = useState(null);
@@ -114,7 +117,36 @@ export default function ScanProdPage() {
     window.requestAnimationFrame(() => snRef.current?.focus());
   };
 
+  const changeScale = async (enabled) => {
+    if (loading || changingScale || submitRef.current || enabled === dataResult.use_scale) return;
+    setChangingScale(true);
+    setScaleError("");
+    ++loadVersion.current;
+    try {
+      const result = await fetchWithAuth(`${apiBaseUrl}/rdps/scale-mode`, {
+        method: "PUT",
+        body: JSON.stringify({ id_regist: registId, use_scale: enabled }),
+      });
+      if (result?.error) {
+        setScaleError(result.error);
+        return;
+      }
+      if (result?.use_scale !== enabled || Boolean(result.weight_spec) !== enabled) {
+        throw new Error("Invalid scale response");
+      }
+      setDataResult(previous => ({ ...previous, use_scale: enabled }));
+      setWeightSpec(result.weight_spec);
+      setWeightCycle(value => value + 1);
+    } catch {
+      await fetchData();
+      setScaleError(en ? "Check the current scale setting before scanning." : "Periksa status timbangan sebelum scan.");
+    } finally {
+      setChangingScale(false);
+    }
+  };
+
   const fetchData = async () => {
+    const version = ++loadVersion.current;
     const idRegist = registId;
     const endPoint = `${apiBaseUrl}/rdps/scan`;
     try {
@@ -132,6 +164,7 @@ export default function ScanProdPage() {
         },
       });
 
+      if (version !== loadVersion.current) return;
       if (result?.error || !result?.validation) {
         setError(result?.error || "Gagal memuat data registrasi");
         return;
@@ -144,6 +177,7 @@ export default function ScanProdPage() {
       setBomlist(result.bomlist);
       setWeightSpec(result.weight_spec || null);
     } catch (err) {
+      if (version !== loadVersion.current) return;
       console.error(err);
       setError("Gagal memuat data registrasi");
     }
@@ -169,7 +203,7 @@ export default function ScanProdPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (loading || submitRef.current) return;
+    if (loading || changingScale || submitRef.current) return;
     setLoading(true);
     const form = new FormData(e.target);
     const data = Object.fromEntries(form.entries());
@@ -213,10 +247,6 @@ export default function ScanProdPage() {
       const measurement = weightSpec
         ? await weightGateRef.current?.measurement()
         : null;
-      if (weightSpec && !measurement)
-        throw new Error(
-          "Berat belum tersedia. Hubungkan timbangan dan tunggu 3 sampel valid.",
-        );
       const endPoint = `${apiBaseUrl}/rdps/post`;
       saving = true;
       const { status, body: result } = await fetchWithAuth(
@@ -379,7 +409,23 @@ export default function ScanProdPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <fieldset disabled={loading || changingScale} className="flex items-center gap-2">
+                <legend className="sr-only">{en ? "Use scale" : "Gunakan timbangan"}</legend>
+                <span className="text-sm font-medium">{en ? "Scale" : "Timbangan"}</span>
+                <div className="inline-flex rounded-full border border-outline-variant bg-surface p-1">
+                  {[true, false].map(enabled => (
+                    <label key={String(enabled)} className="cursor-pointer">
+                      <input type="radio" name="use_scale" className="peer sr-only"
+                        checked={dataResult.use_scale === enabled}
+                        onChange={() => changeScale(enabled)} />
+                      <span className="block rounded-full px-4 py-1 text-sm font-semibold text-ink-soft peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:ring-2">
+                        {enabled ? "ON" : "OFF"}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <Button
                 variant={andon.status === "connected" ? "tonal" : "secondary"}
                 size="md"
@@ -407,6 +453,13 @@ export default function ScanProdPage() {
               />
             </div>
           </div>
+          {scaleError && <p role="alert" className="mt-2 text-sm text-danger-ink">{scaleError}</p>}
+          {dataResult.use_scale === false && (
+            <p role="status" className="mt-2 text-sm text-ink-soft">
+              {en ? "Scale OFF for this registration. Check each unit manually."
+                : "Timbangan OFF untuk registrasi ini. Periksa berat tiap unit secara manual."}
+            </p>
+          )}
           {andonNotice && (
             <p id="andon-notice" role="alert" className="mt-2 text-sm text-error">
               {andonNotice}
@@ -421,8 +474,7 @@ export default function ScanProdPage() {
           lastScan={lastscan}
           register={dataResult}
           onSubmit={handleSubmit}
-          loading={loading}
-          weightRequired={!!weightSpec}
+          loading={loading || changingScale}
           weightCheck={
             weightSpec && (
               <WeightGate
