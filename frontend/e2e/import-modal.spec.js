@@ -18,7 +18,7 @@ for (const lang of ['id','en']) {
   const box = await dialog.locator(".modal-box").boundingBox();
   if (lang === "en") expect(box.width).toBeGreaterThan(900);
   expect(box.width).toBeLessThan(page.viewportSize().width);
-  const book=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([[field],['000001']]),'Data Scan');
+  const book=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(lang === 'id' ? [[field, '000001']] : [[field], ['000001']]),'Data Scan');
   await dialog.locator('input[type=file]').setInputFiles({name:'scan.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx'})});
   await expect(dialog.getByText('000001',{exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:lang==='id'?'Impor Semua':'Import All',exact:true}).click();

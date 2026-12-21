@@ -12,11 +12,11 @@ export default function ExportToExcel(data, fileName = "data.xlsx") {
   downloadWorkbook(workbook, fileName);
 }
 
-export function downloadWorkbook(workbook, fileName) {
+export function downloadWorkbook(workbook, fileName, serializedContent) {
 
   // Download manual lebih konsisten di browser/in-app browser daripada
   // mengandalkan implementasi writeFile dari library.
-  const content = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+  const content = serializedContent ?? XLSX.write(workbook, { bookType: "xlsx", type: "array" });
   const blob = new Blob([content], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });

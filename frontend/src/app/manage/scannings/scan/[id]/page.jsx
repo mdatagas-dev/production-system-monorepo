@@ -75,13 +75,15 @@ export default function ScanProdPage() {
     setExportingTemplate(true);
     setTemplateError(null);
     try {
-      const [spreadsheet, { createScanTemplate }, { downloadWorkbook }] = await Promise.all([
-        import("sheetjs-style"), import("@/lib/scanTemplate.mjs"), import("@/components/exportExcel"),
+      const [spreadsheet, { createScanTemplate }, { serializeScanTemplate }, { downloadWorkbook }, latest] = await Promise.all([
+        import("sheetjs-style"), import("@/lib/scanTemplate.mjs"), import("@/lib/serializeScanTemplate.mjs"), import("@/components/exportExcel"),
+        fetchWithAuth(`${apiBaseUrl}/rdps/scan`, { headers: { idregist: registId } }),
       ]);
-      const { workbook, fileName } = createScanTemplate(spreadsheet.default || spreadsheet, dataResult, bomlist, lang);
-      downloadWorkbook(workbook, fileName);
-    } catch {
-      setTemplateError(lang === "en" ? "Failed to download template. Please try again." : "Gagal mengunduh template. Silakan coba lagi.");
+      if (latest?.error || !latest?.validation || latest.total == null) throw new Error(lang === "en" ? "Failed to load the current scan progress." : "Gagal memuat progres scan terbaru.");
+      const { workbook, fileName } = createScanTemplate(spreadsheet.default || spreadsheet, latest.validation, latest.bomlist, lang, latest.total);
+      downloadWorkbook(workbook, fileName, serializeScanTemplate(spreadsheet.default || spreadsheet, workbook));
+    } catch (error) {
+      setTemplateError(error?.message || (lang === "en" ? "Failed to download template. Please try again." : "Gagal mengunduh template. Silakan coba lagi."));
     } finally {
       setExportingTemplate(false);
     }

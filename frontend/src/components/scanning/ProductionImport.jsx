@@ -5,7 +5,7 @@ import * as XLSX from "sheetjs-style";
 import fetchWithAuth from "@/lib/fetchWithAuth";
 import apiBaseUrl from "@/lib/urlEndPoint";
 import { useLanguage } from "@/hooks/useLanguage";
-import { templateColumns } from "@/lib/scanTemplate.mjs";
+import { readScanTemplate, templateColumns } from "@/lib/scanTemplate.mjs";
 import DataTable from "@/components/DataTable";
 import BtnBack from "@/components/btn/btnBack";
 import { PageContainer } from "@/components/layout/PageContainer";
@@ -81,11 +81,7 @@ export default function ProductionImport({ registration: initialRegistration, em
       const workbook = XLSX.read(data, { type: "buffer", cellDates: true });
       const sheetName = workbook.SheetNames[0];
       const workSheet = workbook.Sheets[sheetName];
-      const jsonData = XLSX.utils.sheet_to_json(workSheet, {
-        raw: false,
-        dateNF: "yyyy-mm-dd",
-        defval: null,
-      });
+      const jsonData = readScanTemplate(XLSX, workSheet);
 
       if (!jsonData.length) {
         setAlert({ type: "error", msg: text("File kosong atau tidak terbaca", "File is empty or unreadable") });
