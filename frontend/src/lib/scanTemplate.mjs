@@ -55,7 +55,7 @@ export function createScanTemplate(XLSX, registration, bomlist = [], lang = 'id'
     throw new Error(lang === 'en' ? 'Plan or scan total is invalid' : 'Plan atau total scan tidak valid');
   }
   const remaining = Math.max(0, plan - scanned);
-  if (!remaining) throw new Error(lang === 'en' ? 'Plan is complete. No scans remain.' : 'Plan sudah terpenuhi. Tidak ada sisa scan.');
+  if (!remaining) throw Object.assign(new Error(lang === 'en' ? 'Plan is complete. No scans remain.' : 'Plan sudah terpenuhi. Tidak ada sisa scan.'), { code: 'PLAN_COMPLETE' });
   const blockHeight = columns.length + 1;
   if (remaining > Math.floor(1048577 / blockHeight)) throw new Error(lang === 'en' ? 'Remaining scan blocks exceed the Excel row limit.' : 'Blok sisa scan melebihi batas baris Excel.');
   const sheet = XLSX.utils.aoa_to_sheet([]);

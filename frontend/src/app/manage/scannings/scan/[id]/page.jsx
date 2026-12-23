@@ -1,7 +1,9 @@
 "use client";
 
 import { templateColumns } from "@/lib/scanTemplate.mjs";
+import { collectScanErrors } from "@/lib/scanValidation.mjs";
 import ScanFeedback from "@/components/alert/scanFeedback";
+import Toast from "@/components/alert/toast";
 import FormRecordScanPage from "@/components/form/formRecord";
 import WeightGate from "@/components/form/weightGate";
 import ErrorState from "@/components/state/errorState";
@@ -65,7 +67,7 @@ export default function ScanProdPage() {
 
   const [bomlist, setBomlist] = useState([]);
   const [exportingTemplate, setExportingTemplate] = useState(false);
-  const [templateError, setTemplateError] = useState(null);
+  const [templateNotice, setTemplateNotice] = useState(null);
   const importDialogRef = useRef(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
@@ -73,7 +75,7 @@ export default function ScanProdPage() {
   const downloadTemplate = async () => {
     if (exportingTemplate) return;
     setExportingTemplate(true);
-    setTemplateError(null);
+    setTemplateNotice(null);
     try {
       const [spreadsheet, { createScanTemplate }, { serializeScanTemplate }, { downloadWorkbook }, latest] = await Promise.all([
         import("sheetjs-style"), import("@/lib/scanTemplate.mjs"), import("@/lib/serializeScanTemplate.mjs"), import("@/components/exportExcel"),
@@ -83,7 +85,10 @@ export default function ScanProdPage() {
       const { workbook, fileName } = createScanTemplate(spreadsheet.default || spreadsheet, latest.validation, latest.bomlist, lang, latest.total);
       downloadWorkbook(workbook, fileName, serializeScanTemplate(spreadsheet.default || spreadsheet, workbook));
     } catch (error) {
-      setTemplateError(error?.message || (lang === "en" ? "Failed to download template. Please try again." : "Gagal mengunduh template. Silakan coba lagi."));
+      setTemplateNotice({
+        text: error?.message || (lang === "en" ? "Failed to download template. Please try again." : "Gagal mengunduh template. Silakan coba lagi."),
+        type: error?.code === "PLAN_COMPLETE" ? "info" : "error",
+      });
     } finally {
       setExportingTemplate(false);
     }
@@ -210,37 +215,11 @@ export default function ScanProdPage() {
     const form = new FormData(e.target);
     const data = Object.fromEntries(form.entries());
 
-    if (data.sn && data.sn_carton && data.sn_carton !== data.sn) {
-      showFeedback(
-        "error",
-        "SN CARTON tidak sama dengan SN UNIT",
-      );
+    const errors = collectScanErrors(data, dataResult, bomlist);
+    if (errors.length) {
+      showFeedback("error", errors.join("\n"));
       setLoading(false);
       return;
-    }
-
-    // cek bomlist
-    // console.log("bomlist:", bomlist);
-    for (const item of bomlist) {
-      for (const key in item) {
-        const valueOfBomlist = item[key];
-        const valueOfData = data[key];
-
-        // console.log(
-        //   `key: ${key}, valueOfBomlist: ${valueOfBomlist}, valueOfData: ${valueOfData}`,
-        // );
-        if (valueOfData && !valueOfData.includes(valueOfBomlist)) {
-          // console.log(
-          //    `tidak sesuai bomlist ${key} : ${valueOfBomlist}, valueOfData: ${valueOfData}`,
-          // );
-          showFeedback(
-            "error",
-            `tidak sesuai bomlist ${key} : ${valueOfBomlist}`,
-          );
-          setLoading(false);
-          return;
-        }
-      }
     }
 
     let saving = false;
@@ -336,7 +315,7 @@ export default function ScanProdPage() {
       fill
     >
       <div className="relative flex h-full min-h-0 w-full flex-col gap-4 overflow-hidden">
-        {templateError && <p role="alert" className="text-sm text-danger-ink">{templateError}</p>}
+        {templateNotice && <Toast text={templateNotice.text} type={templateNotice.type} />}
         <ScanFeedback
           key={feedback?.id}
           message={feedback?.message}

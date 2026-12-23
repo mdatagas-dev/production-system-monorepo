@@ -94,8 +94,8 @@ test('template prepares exactly the remaining plan, including string counts and 
 
 test('completed plans and invalid quantities do not produce misleading templates', () => {
  for (const total of [100, 101]) {
-   assert.throws(() => createScanTemplate(XLSX, { ...registration, plan: 100 }, [], 'id', total), /Plan sudah terpenuhi/);
-   assert.throws(() => createScanTemplate(XLSX, { ...registration, plan: 100 }, [], 'en', total), /Plan is complete/);
+   assert.throws(() => createScanTemplate(XLSX, { ...registration, plan: 100 }, [], 'id', total), { code: 'PLAN_COMPLETE', message: /Plan sudah terpenuhi/ });
+   assert.throws(() => createScanTemplate(XLSX, { ...registration, plan: 100 }, [], 'en', total), { code: 'PLAN_COMPLETE', message: /Plan is complete/ });
  }
  for (const [plan, total] of [[undefined, 0], [null, 0], ['', 0], [-1, 0], ['abc', 0], [100.5, 0], [100, null], [100, -1], [100, 'abc'], [100, 0.5]]) {
    assert.throws(() => createScanTemplate(XLSX, { ...registration, plan }, [], 'id', total), /tidak valid/);

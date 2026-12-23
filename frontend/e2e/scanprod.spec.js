@@ -86,4 +86,35 @@ test.describe("Production Scan Flow", () => {
 
     await expect(page.getByText("SN sudah pernah di-scan")).toBeVisible();
   });
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+    test(`shows all component failures together at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.route("**/rdps/scan", route => route.fulfill({
+        json: {
+          ...mockScanInit,
+          validation: { ...mockScanInit.validation, sn_motor: "MT1234", pcb_idu: "PC1234" },
+        },
+      }));
+      let submissions = 0;
+      await page.route("**/rdps/post", route => {
+        submissions++;
+        return route.fulfill({ json: { data: { id: "unexpected" } } });
+      });
+      await page.reload();
+      await page.locator('input[name="sn"]').fill("1234567890");
+      await page.locator('input[name="sn_motor"]').fill("XXXXXX");
+      await page.locator('input[name="pcb_idu"]').fill("YYYYYY");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(2);
+      await expect(dialog).toContainText("Motor salah");
+      await expect(dialog).toContainText("PCB IDU salah");
+      expect(submissions).toBe(0);
+      await dialog.getByRole("button", { name: "OK", exact: true }).click();
+      await expect(page.locator('input[name="sn_motor"]')).toHaveValue("XXXXXX");
+      await expect(page.locator('input[name="sn"]')).toBeFocused();
+    });
+  }
 });

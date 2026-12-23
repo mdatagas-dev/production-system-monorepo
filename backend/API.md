@@ -228,6 +228,8 @@ Untuk scan WM PCB ASSY, kirim field komponen `pcb_wm` dan `frame_pcb` bersama `s
 
 Validasi scan normal: SN karakter `%$#@!%*^` → 400; double scan di line yang sama → 400; unit terlewat stasiun sebelumnya → 400; akurasi scan < 5% vs regist → 400.
 
+Barcode validation checks every configured scan field before rejecting a request. When multiple fields fail, the existing `400 { "error": "..." }` response contains one message per invalid field, separated by newline characters (`\n`). This also applies to barcode validation during scan edits. Duplicate, station, and weight checks retain their existing responses.
+
 Hanya kolom di atas yang diproses. Kolom lain diabaikan (tidak lagi membuat request gagal) dan namanya dikembalikan di `ignored_fields` supaya header template yang salah kelihatan. `pn_carton` juga diabaikan tapi tidak dilaporkan.
 
 `unit terlewat stasiun sebelumnya` dihitung dari batch itu sendiri: setiap `<subline>` yang terdaftar untuk `order_number` + `model` + `po_number` + `unit_type` yang sama harus sudah punya scan untuk SN ini. Pengecekan ini hanya dijalankan di line packing output — lihat `PACKING_OUTPUT_PATTERNS` di bagian Catatan.

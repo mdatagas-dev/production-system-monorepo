@@ -58,6 +58,7 @@ export default function FormRecordScanPage({
       <form
         className="w-full space-y-4"
         id={onCancel ? "form-scan-edit" : "form-scan"}
+        noValidate={!onCancel}
         onSubmit={onSubmit}
         onInvalid={onInvalid}
       >

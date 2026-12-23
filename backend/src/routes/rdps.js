@@ -18,23 +18,11 @@ router.use((req, res, next) => {
 // (mis. header lama "sn_box") membuat request gagal 500. Sebagai gantinya kolom
 // yang tidak dikenal dilaporkan balik ke client supaya template yang salah
 // tetap kelihatan.
-const SCAN_FIELDS = [
-  "sn",
-  "sn_motor",
-  "pcb_idu",
-  "pcb_odu",
-  "pcb_wm",
-  "frame_pcb",
-  "sn_carton",
-  "sn_accessories",
-];
+const { SCAN_FIELDS, scanTemplate, validateScan } = require("../../lib/scan-validation");
 
 // Semua pembandingan nama line lewat helper ini: spasi ujung dibuang dan huruf
 // disamakan besar-kecilnya, supaya "line idu assy input " tidak jadi line lain.
 const normalizeLine = (value) => String(value ?? "").trim().toUpperCase();
-
-// Batas akurasi scan (%): di bawah ini dianggap bukan unit yang sama.
-const MIN_ACCURATION_PERCENT = 5;
 
 const isUuid = (value) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -46,35 +34,6 @@ const badRequest = (message) => {
   error.status = 400;
   throw error;
 };
-
-function scanTemplate(registration, key) {
-  const sample = registration[key]?.trim();
-  return sample === "-" ? "" : sample;
-}
-
-function validateScan(searchField, valueRegist) {
-  const active = SCAN_FIELDS.filter((key) => scanTemplate(valueRegist, key));
-  if (!active.length) badRequest("Isi minimal satu contoh barcode di registrasi sebelum scan");
-  for (const key of active) {
-    const value = searchField[key];
-    const label = key === "sn_accessories" ? "SN aksesoris" : key;
-    if (!value || value === "-") badRequest(`${label} wajib diisi sesuai registrasi`);
-    if (key === "sn" && /[%$#@!%*^]/.test(value)) badRequest("SN mengandung karakter tidak valid");
-    const sample = scanTemplate(valueRegist, key);
-    const regist = valueRegist.is_rework ? sample.toUpperCase() : sample;
-    if (value.length !== regist.length) badRequest(`Panjang ${label} harus ${regist.length} karakter`);
-    let matches = 0;
-    for (let i = 0; i < regist.length; i++) {
-      if (regist[i] === value[i]) matches++;
-    }
-    const accuration = (matches / regist.length) * 100;
-    if (accuration <= MIN_ACCURATION_PERCENT) {
-      badRequest(
-        `Akurasi scan tidak sama butuh lebih ${MIN_ACCURATION_PERCENT}%, akurasi ${key}:  ${accuration.toFixed(2)}%`,
-      );
-    }
-  }
-}
 
 async function checkReworkDuplicate(tx, idRegist, fields, excludeId) {
   const duplicate = await tx.rework_data.findFirst({

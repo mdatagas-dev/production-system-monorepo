@@ -85,9 +85,13 @@ function ErrorDialog({ message, onDismiss, unknown, lang }) {
         <h3 className="font-bold text-lg" id="scan-error-title">
           {unknown ? (lang === "en" ? "Scan result unknown" : "Hasil scan belum diketahui") : (lang === "en" ? "Scan failed" : "Scan gagal")}
         </h3>
-        <p className="py-4 break-words" id="scan-error-description">
-          {message}
-        </p>
+        <div className="py-4 break-words" id="scan-error-description">
+          {message.includes("\n") ? (
+            <ul className="list-disc space-y-2 pl-5">
+              {message.split("\n").map((error, index) => <li key={index}>{error}</li>)}
+            </ul>
+          ) : <p>{message}</p>}
+        </div>
         <div className="modal-action">
           <form method="dialog">
             <Button

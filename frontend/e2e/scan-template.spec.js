@@ -66,14 +66,20 @@ for (const lang of ['id', 'en']) {
   page.on('download', () => { downloads++; });
   await page.goto('/studio/manage/scannings/scan/complete');
   const button = page.getByRole('button', { name: lang === 'id' ? 'Template Excel' : 'Excel Template', exact: true });
-  for (total of [100, 101, null]) {
+  for (total of [100, 100, 101, null]) {
    await button.click();
    const message = total === null
     ? (lang === 'id' ? 'Gagal memuat progres scan terbaru' : 'Failed to load the current scan progress')
     : (lang === 'id' ? 'Plan sudah terpenuhi' : 'Plan is complete');
-   await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
+   const toast = page.getByRole(total === null ? 'alert' : 'status').filter({ hasText: message });
+   await expect(toast).toBeVisible();
+   await expect(toast).toHaveAttribute('title', total === null ? 'Error' : (lang === 'id' ? 'Informasi' : 'Info'));
+   if (total !== null) await expect(page.getByRole('alert').filter({ hasText: message })).toHaveCount(0);
+   await expect(toast).toHaveCSS('position', 'fixed');
    await expect(button).toBeEnabled();
    expect(downloads).toBe(0);
+   if (total !== null) await toast.getByRole('button', { name: 'Tutup notifikasi' }).click();
+   await expect(toast).toHaveCount(0);
   }
  });
 }

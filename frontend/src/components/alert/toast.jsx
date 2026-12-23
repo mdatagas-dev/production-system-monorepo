@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { Info, X } from "lucide-react";
 import { useLanguage } from "@/hooks/useLanguage";
 
 export default function Toast({ text, type = "error", duration = 3000 }) {
@@ -35,6 +35,7 @@ export default function Toast({ text, type = "error", duration = 3000 }) {
     "fixed bottom-4 right-4 z-50 max-w-xs sm:max-w-sm px-4 py-3 rounded-[6px] flex items-start gap-3 transition-all duration-300 ease-out bg-white border-l-4 shadow-lg border-y border-r border-slate-100";
 
   const typeStyles = {
+    info: "border-l-primary-ink",
     error: "border-l-[#E5645E]",
     success: "border-l-[#16C2B8]",
     warning: "border-l-[#F0A23B]",
@@ -51,6 +52,7 @@ export default function Toast({ text, type = "error", duration = 3000 }) {
     : "translate-x-full opacity-0";
 
   const titles = {
+    info: lang === "en" ? "Info" : "Informasi",
     error: "Error",
     success: lang === "en" ? "Success" : "Sukses",
     warning: lang === "en" ? "Warning" : "Peringatan",
@@ -58,12 +60,13 @@ export default function Toast({ text, type = "error", duration = 3000 }) {
 
   return (
     <div
-      role="alert"
+      role={type === "info" ? "status" : "alert"}
       className={`${baseStyles} ${typeStyles[type]} ${animationClass}`}
       title={titles[type]}
     >
       <div className="flex gap-3 flex-1 items-start">
         <div className="shrink-0 pt-0.5">
+          {type === "info" && <Info className="h-5 w-5 text-primary-ink" aria-hidden="true" />}
           {type === "error" && (
             <svg
               xmlns="http://www.w3.org/2000/svg"
