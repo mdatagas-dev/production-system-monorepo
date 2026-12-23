@@ -192,6 +192,55 @@ test.describe("Registscan CRUD and Navigation Flow", () => {
     await expect(toast).toContainText("Data Successfuly saved");
   });
 
+  for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+    test(`refrigerant line keeps registration fields and scans configured samples at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.route("**/api/line*", route => route.fulfill({ json: { data: [{ id: "refrigerant", line: "LINE ODU REFRIGERANT" }] } }));
+      await page.route("**/api/model?*", route => route.fulfill({ json: { data: [{ id: "odu", model: "TAC-09CSD", unit_type: "ODU", product: "Air Conditioner" }] } }));
+      let submitted;
+      await page.route("**/api/registscan/post", route => {
+        submitted = route.request().postDataJSON();
+        return route.fulfill({ json: { message: "Saved" } });
+      });
+      await page.goto("/studio/manage/scannings/create");
+      await page.getByRole("combobox", { name: "Model" }).click();
+      await page.getByRole("option", { name: "TAC-09CSD ODU" }).click();
+      const line = page.locator('input[name="subline"]');
+      await line.fill("REFRIGERANT");
+      await page.getByText("LINE ODU REFRIGERANT", { exact: true }).click();
+      const sn = page.getByRole("textbox", { name: "Serial Number" });
+      await expect(sn).toBeVisible();
+      await expect(sn).not.toHaveAttribute("required", "");
+      for (const name of ["pcb_odu", "sn_motor", "frame_pcb", "sn_carton", "sn_accessories"]) {
+        await expect(page.locator(`input[name="${name}"]`)).toBeVisible();
+      }
+      await line.fill("LINE 1");
+      await expect(page.locator('input[name="pcb_odu"]')).toBeVisible();
+      await line.fill("line odu refrigerant");
+      await page.getByRole("combobox", { name: "BOM", exact: true }).click();
+      await page.getByRole("option", { name: "Batch BATCH-001 · PO PO-001", exact: true }).click();
+      await page.locator('input[name="plan"]').fill("50");
+      await page.locator('input[name="shift"]').fill("1");
+      await sn.fill("SN1234");
+      await page.keyboard.press("Tab");
+      await page.getByRole("button", { name: "Simpan", exact: true }).click();
+      await expect(page).toHaveURL(/scannings\?alert=/);
+      expect(submitted).toMatchObject({ sn: "SN1234", subline: "line odu refrigerant" });
+      expect(submitted.pcb_odu || "").toBe("");
+      let registration = { id: "refrigerant", subline: "LINE ODU REFRIGERANT", sn: "SN1234", plan: 50 };
+      await page.route("**/rdps/scan", route => route.fulfill({ json: {
+        validation: registration, total: 0, last: null, weight_spec: null, bomlist: [],
+      } }));
+      await page.goto("/studio/manage/scannings/scan/refrigerant");
+      await expect(page.locator('#form-scan input[name="sn"]')).toBeVisible();
+      await expect(page.locator('#form-scan input:not([type="hidden"])')).toHaveCount(1);
+      registration = { ...registration, sn_motor: "MT1234" };
+      await page.reload();
+      await expect(page.locator('#form-scan input[name="sn_motor"]')).toBeVisible();
+      await expect(page.locator('#form-scan input:not([type="hidden"])')).toHaveCount(2);
+    });
+  }
+
   test("distinguishes PO numbers, searches, and clears BOM when model changes", async ({ page }) => {
     await page.route("**/api/model?*", route => route.fulfill({ json: { data: [
       ...mockModels.data,

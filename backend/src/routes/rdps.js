@@ -738,6 +738,7 @@ router.post("/post", async (req, res) => {
           "IDU TESTING OUTPUT",
           "ODU TESTING INPUT",
           "ODU TESTING OUTPUT",
+          "ODU REFRIGERANT",
           "IDU PACKING INPUT",
           "IDU PACKING OUTPUT",
           "ODU PACKING INPUT",

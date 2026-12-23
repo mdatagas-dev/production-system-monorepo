@@ -107,10 +107,11 @@ Untuk deployment HTTPS, set `COOKIE_SECURE=true` dan terminasi TLS di depan apli
 
 Urutannya penting, tiap langkah jadi syarat langkah berikutnya:
 
-1. `line` — `npm run seed` (atau `npx prisma db seed`) mengisi 16 baris:
+1. `line` — `npm run seed` (atau `npx prisma db seed`) mengisi 17 baris:
    - 10 stasiun AC yang dulu hardcoded di `src/routes/rdps.js` —
      `LINE {IDU,ODU} {ASSY,TESTING,PACKING} {INPUT,OUTPUT}` tanpa packing output
    - 2 stasiun terakhir AC — `LINE IDU PACKING OUTPUT`, `LINE ODU PACKING OUTPUT`
+   - `LINE ODU REFRIGERANT` — uses the same optional barcode sample fields as other lines. Fill only SN for SN-only scanning.
    - 4 line Washing Machine — `LINE WM {ASSY INPUT,ASSY PCB,PACKING INPUT,PACKING OUTPUT}`
      (WM tanpa pembagian IDU/ODU, sama seperti kategori `WASHING MACHINE` yang `unit_type`-nya kosong)
 

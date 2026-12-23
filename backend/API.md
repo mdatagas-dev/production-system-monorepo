@@ -379,6 +379,8 @@ menganggap `undefined` = tidak diubah).
 | DELETE | `/line/:id` | hapus line |
 
 Body `POST`: `{ "line": "line odu testing" }` → simpan `LINE ODU TESTING`.
+
+`LINE ODU REFRIGERANT` is included in the master line seed. Like other lines, registration create/edit accepts optional barcode samples. Scanning and Excel templates include only the populated samples; fill only SN for SN-only refrigerant scanning. Refrigerant scans participate in duplicate and missed-station checks when the line is registered for the batch.
 ```
 200 { "message": "success", "data": [...] }        // GET
 201 { "message": "Line created successfully", "data": {line} }
