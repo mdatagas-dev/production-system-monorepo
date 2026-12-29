@@ -195,7 +195,6 @@ router.get("/dashboard", async (req, res) => {
   let query;
   let whereClause1 = ``;
   let whereClause2 = ``;
-  let whereClause3 = ``;
 
   if (keyword) {
     whereClause1 = `
@@ -214,24 +213,6 @@ router.get("/dashboard", async (req, res) => {
 	  (rgs.shift = '2' AND EXTRACT(HOUR FROM rcs.timestamps) >= 16 )
   )
     `;
-
-    whereClause3 = `
-  rgs.subline = '${kw}'
-	AND
-  ( 
-    ( 
-      rgs.shift = '2' AND EXTRACT(HOUR FROM rcs.timestamps) >= 16
-    AND
-      ${dayRange(yesterdayStr, "rgs.timestamps")} 
-    )
-      OR
-    (
-        rgs.shift = '2' AND EXTRACT(HOUR FROM rcs.timestamps) >= 0
-      AND
-      ${dayRange(todayStr, "rgs.timestamps")}
-    )
-  )
-    `;
   } else {
     whereClause1 = `
     rgs.shift = '1'
@@ -246,21 +227,18 @@ router.get("/dashboard", async (req, res) => {
 	  (rgs.shift = '2' AND EXTRACT(HOUR FROM rcs.timestamps) >= 16 )
   )
     `;
-
-    whereClause3 = `
-    ( 
-      rgs.shift = '2' AND EXTRACT(HOUR FROM rcs.timestamps) >= 16
-    AND
-      ${dayRange(yesterdayStr, "rgs.timestamps")} 
-    )
-      OR
-    (
-        rgs.shift = '2' AND EXTRACT(HOUR FROM rcs.timestamps) >= 0
-      AND
-      ${dayRange(todayStr, "rgs.timestamps")}
-    )
-    `;
   }
+
+  // Overnight output belongs to the scan's shift, regardless of when its
+  // registration was opened. Timestamps store Jakarta wall time.
+  const nightStart = `${yesterdayStr} 16:00:00`;
+  const nightEnd = `${todayStr} 07:00:00`;
+  const whereClause3 = `
+    ${keyword ? `aln.line = UPPER('${kw}') AND` : ""}
+    rgs.shift = '2'
+    AND rcs.timestamps >= TIMESTAMP '${nightStart}'
+    AND rcs.timestamps < TIMESTAMP '${nightEnd}'
+  `;
 
   let subline;
 
@@ -359,18 +337,9 @@ router.get("/dashboard", async (req, res) => {
       FROM registscan AS rgs
       JOIN recordscan AS rcs ON rgs.id = rcs.id_regist::uuid AND NOT rgs.is_rework
     WHERE 
-    ( 
       rgs.shift = '2'
-      AND rgs.timestamps >= ${todayStr}::timestamp
-      AND rgs.timestamps < ${tomorrowStr}::timestamp
-    )
-    OR 
-    (
-      rgs.shift = '2' 
-      AND rgs.timestamps >= ${yesterdayStr}::timestamp
-      AND rgs.timestamps < ${todayStr}::timestamp
-      AND EXTRACT(HOUR FROM rcs.timestamps) >= 16
-    )
+      AND rcs.timestamps >= ${nightStart}::timestamp
+      AND rcs.timestamps < ${nightEnd}::timestamp
     GROUP BY rgs.subline
       `;
 

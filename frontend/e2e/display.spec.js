@@ -1,5 +1,28 @@
 import { test, expect } from '@playwright/test';
 
+test('night monitor keeps pre-midnight output and displays current hourly achievement', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-30T01:35:00+07:00') });
+  await page.route('**/line', route => route.fulfill({ json: { data: [
+    { id: 'wm-night', line: 'LINE WM ASSY INPUT', display: true },
+  ] } }));
+  await page.route('**/rdps/dashboard?*', route => route.fulfill({ json: { data: [{
+    model: 'WF105N1', suph: 40, total: 220,
+    uph: [{ time: 23, record: '180' }, { time: 24, record: '25' }, { time: 1, record: '15' }],
+  }], subline: [] } }));
+  await page.goto('/display/wm-night');
+  const row = hour => page.getByRole('row').filter({ hasText: hour });
+  await expect(row('23:00 – 00:00')).toContainText('180');
+  await expect(row('00:00 – 01:00')).toContainText('25');
+  await expect(row('01:00 – 02:00')).toContainText('LIVE');
+  await expect(row('01:00 – 02:00')).toContainText('37.5%');
+  await expect(page.getByText('Output Jam Ini', { exact: true }).locator('..')).toContainText('15');
+  await expect(page.getByText('Total Shift 2', { exact: true }).locator('..')).toContainText('220');
+  await expect(page.locator('tbody tr').first()).toContainText('07:00 – 08:00');
+  await expect(row('02:00 – 03:00')).toContainText('—');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(row('01:00 – 02:00')).toContainText('37.5%');
+});
+
 test('display cards use the available width for each line group', async ({ page }) => {
   await page.route(url => ['/line', '/api/line', '/studio/api/line'].includes(url.pathname), route => route.fulfill({ json: { data: [
     { id: 'idu-1', line: 'LINE IDU 1', display: true },
