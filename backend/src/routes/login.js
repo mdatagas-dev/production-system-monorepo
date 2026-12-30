@@ -8,11 +8,8 @@ const crypto = require("crypto");
 
 // Durasi session dalam detik (default 8 jam), bisa di-override lewat env SESSION_TTL
 const SESSION_TTL = Number(process.env.SESSION_TTL) || 8 * 60 * 60;
-// Batas percobaan login gagal sebelum lockout
-const MAX_ATTEMPTS = 5;
-// Durasi lockout setelah gagal login (10 menit)
-const LOCKOUT_TTL = 10 * 60;
-
+// Cookies are shared across ports, so separate apps can choose separate names.
+const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME || "session_id";
 // Baca satu cookie dari header "Cookie" (tanpa dependensi eksternal)
 const parseCookie = (header, name) => {
   if (!header) return null;
@@ -25,10 +22,9 @@ const parseCookie = (header, name) => {
 
 // POST /auth/login — alur:
 // 1. validasi body (username + password wajib)
-// 2. cek rate limit per IP di Redis (5x gagal -> lockout 10 menit)
-// 3. cari user di PostgreSQL + bcrypt.compare
-// 4. sukses: buat session_id random -> simpan user payload di Redis session:<id>
-// 5. Set-Cookie session_id (HttpOnly, SameSite=Lax, Secure di production)
+// 2. cari user di PostgreSQL + bcrypt.compare
+// 3. sukses: buat session_id random -> simpan user payload di Redis session:<id>
+// 4. Set-Cookie session_id (HttpOnly, SameSite=Lax, Secure di production)
 router.post("/login", async (req, res) => {
   const { username, password } = req.body || {};
 
@@ -36,41 +32,23 @@ router.post("/login", async (req, res) => {
     return res.status(400).json({ error: "Username dan password wajib diisi" });
   }
 
-  // Key Redis untuk menghitung percobaan gagal per IP
-  const failKey = `login_fail:${req.ip}`;
-
   try {
-    // Rate limit: kalau sudah >= 5x gagal, tolak dulu
-    const fails = Number(await redis.get(failKey)) || 0;
-    if (fails >= MAX_ATTEMPTS) {
-      return res
-        .status(429)
-        .json({ error: "Terlalu banyak percobaan, coba lagi nanti" });
-    }
-
     // Cari user berdasarkan username di tabel users
     const findUser = await prisma.users.findFirst({
       where: { username: username.trim(), deleted_at: null },
     });
 
-    // User tidak ada / hash kosong -> anggap gagal, naikkan counter, 401
+    // User tidak ada / hash kosong -> tolak dengan 401
     // (pesan sama untuk user-tidak-ada dan password-salah, biar tak bocorkan info)
     if (!findUser || !findUser.hash) {
-      await redis.incr(failKey);
-      await redis.expire(failKey, LOCKOUT_TTL);
       return res.status(401).json({ error: "Username atau password salah" });
     }
 
     // Bandingkan password input dengan hash bcrypt di DB
     const passwordMatch = await bcrypt.compare(password, findUser.hash);
     if (!passwordMatch) {
-      await redis.incr(failKey);
-      await redis.expire(failKey, LOCKOUT_TTL);
       return res.status(401).json({ error: "Username atau password salah" });
     }
-
-    // Login berhasil -> reset counter gagal
-    await redis.del(failKey);
 
     // Buat session id acak (32 byte hex) sebagai identitas session
     const sessionId = crypto.randomBytes(32).toString("hex");
@@ -99,7 +77,7 @@ router.post("/login", async (req, res) => {
     const secure = cookieSecure ? "; Secure" : "";
     res.setHeader(
       "Set-Cookie",
-      `session_id=${sessionId}; HttpOnly; Path=/; Max-Age=${SESSION_TTL}; SameSite=Lax${secure}`,
+      `${SESSION_COOKIE_NAME}=${sessionId}; HttpOnly; Path=/; Max-Age=${SESSION_TTL}; SameSite=Lax${secure}`,
     );
 
     res.status(200).json({ message: "login successful", user });
@@ -113,7 +91,7 @@ router.post("/login", async (req, res) => {
 // POST /auth/logout — hapus session dari Redis + bersihkan cookie di browser
 router.post("/logout", async (req, res) => {
   // Ambil session id dari cookie yang dikirim client
-  const sessionId = parseCookie(req.headers.cookie || "", "session_id");
+  const sessionId = parseCookie(req.headers.cookie || "", SESSION_COOKIE_NAME);
 
   try {
     // Hapus key session di Redis -> session langsung tidak valid
@@ -123,7 +101,7 @@ router.post("/logout", async (req, res) => {
     // Set cookie kadaluarsa (Max-Age=0) di sisi browser
     res.setHeader(
       "Set-Cookie",
-      "session_id=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax",
+      `${SESSION_COOKIE_NAME}=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax`,
     );
     res.status(200).json({ message: "logout successful" });
   } catch (error) {

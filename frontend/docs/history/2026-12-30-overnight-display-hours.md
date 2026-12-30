@@ -27,4 +27,4 @@ Date: 2026-12-30
 - `git diff --check`: passed.
 
 ## Notes
-- Work remains local. No commit, push, or deployment was performed.
+- After authorization, deployed only to the separate monitor on port 3011. See `2026-12-30-deploy-uph-port-3011.md`. No commit or push was performed.

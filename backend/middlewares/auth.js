@@ -2,6 +2,8 @@ const { canAccessApi } = require("../lib/access");
 const redis = require("../src/config/redis");
 
 const SESSION_TTL = Number(process.env.SESSION_TTL) || 8 * 60 * 60;
+// Cookies are shared across ports, so separate apps can choose separate names.
+const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME || "session_id";
 
 const parseCookie = (header, name) => {
   if (!header) return null;
@@ -14,7 +16,7 @@ const parseCookie = (header, name) => {
 
 const auth = async (req, res, next) => {
   try {
-    const sessionId = parseCookie(req.headers.cookie || "", "session_id");
+    const sessionId = parseCookie(req.headers.cookie || "", SESSION_COOKIE_NAME);
 
     if (!sessionId) {
       return res.status(401).json({ message: "Unauthorized - No session" });
@@ -40,7 +42,7 @@ const auth = async (req, res, next) => {
 // TV dashboard only needs read-only production data; every other route stays
 // behind the normal session check.
 const authExceptPublicGet = (path) => (req, res, next) =>
-  req.method === "GET" && req.path === path && !parseCookie(req.headers?.cookie || "", "session_id")
+  req.method === "GET" && req.path === path && !parseCookie(req.headers?.cookie || "", SESSION_COOKIE_NAME)
     ? next() : auth(req, res, next);
 
 module.exports = auth;
