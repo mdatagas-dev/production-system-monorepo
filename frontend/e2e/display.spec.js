@@ -113,3 +113,44 @@ test('display retries and isolates failed lines while retaining previous totals'
   await expect(card(1)).toContainText('44');
   await expect(card(1)).toContainText('Aktif');
 });
+
+
+test('detail monitor keeps enlarged production figures readable across screen sizes', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-30T01:35:00+07:00') });
+  await page.route('**/line', route => route.fulfill({ json: { data: [
+    { id: 'wm-readable', line: 'LINE WM ASSY INPUT', display: true },
+  ] } }));
+  await page.route('**/rdps/dashboard?*', route => route.fulfill({ json: { data: [{
+    model: 'WF105N1', suph: 400, total: 12220,
+    uph: [{ time: 23, record: '11805' }, { time: 24, record: '400' }, { time: 1, record: '15' }],
+  }], subline: [] } }));
+  await page.goto('/display/wm-readable');
+  const currentRow = page.getByRole('row').filter({ hasText: '01:00 – 02:00' });
+  const output = page.getByText('Output Jam Ini', { exact: true }).locator('..').locator('div').last();
+  const shiftTotal = page.getByText('Total Shift 2', { exact: true }).locator('..').locator('div').last();
+  for (const viewport of [
+    { width: 1920, height: 1080 },
+    { width: 1366, height: 768 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(output).toContainText('15');
+    await expect(shiftTotal).toContainText('12220');
+    expect(await output.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(viewport.width >= 1536 ? 72 : viewport.width >= 1024 ? 60 : 36);
+    expect(await currentRow.getByRole('cell').nth(2).evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(viewport.width >= 1536 ? 48 : viewport.width >= 1024 ? 36 : 30);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const table = page.getByRole('table');
+    await expect(table).toBeVisible();
+    expect(await table.locator('..').evaluate(el => el.clientHeight)).toBeGreaterThan(120);
+    if (viewport.width >= 1024) {
+      await expect(page.getByRole('button', { name: 'Ekspor CSV' })).toBeInViewport();
+    } else {
+      expect(await table.locator('..').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+    }
+  }
+  await page.getByRole('row').filter({ hasText: '06:00 – 07:00' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('row').filter({ hasText: '06:00 – 07:00' })).toBeInViewport();
+  await page.getByRole('button', { name: 'Ekspor CSV' }).focus();
+  await expect(page.getByRole('button', { name: 'Ekspor CSV' })).toBeFocused();
+});
