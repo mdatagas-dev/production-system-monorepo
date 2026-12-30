@@ -2,6 +2,8 @@
 
 Date: 2026-12-30
 
+Status: Retired and removed at the user's request later on this date. The release paths and images below no longer exist. The shared display now runs on port 3008; see `2026-12-30-deploy-display-readability-3008.md`.
+
 ## Summary
 - Updated the existing separate monitor at `http://192.128.69.69:3011/display` after user authorization. Kept port 3008 and all other applications running unchanged.
 - Deployed a dedicated backend and Redis cache for this monitor, retaining the exact database URL used by the existing backend. The previous monitor used the shared backend.

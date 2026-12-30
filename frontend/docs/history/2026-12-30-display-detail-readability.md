@@ -23,4 +23,4 @@ Date: 2026-12-30
 - `git diff --check`: passed.
 
 ## Notes
-- No dependency changes, commit, push, or deployment. Changes remain local as requested.
+- Initially completed locally without deployment. Subsequently deployed to port 3008 after user authorization; see `2026-12-30-deploy-display-readability-3008.md`. No dependency changes, commit, or push.

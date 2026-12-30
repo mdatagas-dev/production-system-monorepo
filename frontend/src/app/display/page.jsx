@@ -403,9 +403,9 @@ export default function DisplayPage() {
   }
 
   return (
-    <div className="min-h-screen w-full flex flex-col lg:h-screen lg:overflow-hidden bg-app text-on-surface">
+    <div className="display-monitor min-h-screen w-full flex flex-col lg:h-screen lg:overflow-hidden bg-app text-on-surface">
       {/* Top Header */}
-      <header className="bg-surface border-b border-outline-variant px-4 py-3 flex flex-wrap items-center justify-between gap-4 flex-shrink-0 lg:px-6">
+      <header className="monitor-header bg-surface border-b border-outline-variant px-4 py-2 flex flex-wrap items-center justify-between gap-4 flex-shrink-0 lg:px-6">
         {/* Brand & Line Selector */}
         <div className="flex items-center gap-3">
           <BrandLogo className="w-8 h-8 flex-shrink-0" />
@@ -418,7 +418,7 @@ export default function DisplayPage() {
             </div>
             <a
               href="/display"
-              className="text-lg lg:text-xl text-primary font-semibold hover:underline mt-1 flex items-center gap-1"
+              className="text-base lg:text-lg text-primary font-semibold hover:underline mt-1 flex items-center gap-1"
               title="Ganti Line"
             >
               <span>{state.currentLine ? `LINE: ${state.currentLine}` : "Pilih Line"}</span>
@@ -429,10 +429,10 @@ export default function DisplayPage() {
 
         {/* Center: Running Model Display */}
         <div className="order-last w-full text-center px-4 lg:order-none lg:w-auto">
-          <div className="text-base lg:text-xl font-bold uppercase tracking-widest text-on-surface-variant">
+          <div className="monitor-model-label text-sm lg:text-base font-bold uppercase tracking-widest text-on-surface-variant">
             Model Berjalan
           </div>
-          <div className="text-4xl lg:text-6xl 2xl:text-7xl font-extrabold text-primary tracking-wide uppercase font-mono">
+          <div className="monitor-model-value font-extrabold text-primary tracking-wide uppercase font-mono">
             {state.currentModel || "— — —"}
           </div>
         </div>
@@ -457,7 +457,7 @@ export default function DisplayPage() {
 
           {/* Clock */}
           <div className="text-right">
-            <div className="text-3xl lg:text-4xl font-bold font-mono tracking-tight text-on-surface tabular-nums leading-none">
+            <div className="text-xl lg:text-2xl font-bold font-mono tracking-tight text-on-surface tabular-nums leading-none">
               {jakartaTime(now, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </div>
             <div className="text-sm lg:text-base text-on-surface-variant capitalize mt-0.5">
@@ -472,29 +472,29 @@ export default function DisplayPage() {
 
       {/* Model History Chips */}
       {state.models.length > 0 && (
-        <div className="flex items-center gap-2.5 px-4 lg:px-6 pt-3 pb-1 overflow-x-auto flex-shrink-0">
+        <div className="flex items-center gap-2.5 px-4 lg:px-6 pt-2 pb-0 overflow-x-auto flex-shrink-0">
           {state.models.map((model) => (
             <div
               key={model.model}
-              className={`flex-shrink-0 flex items-center gap-4 px-5 py-3 rounded-xl border text-base transition-colors ${
+              className={`monitor-history-chip flex-shrink-0 flex items-center gap-3 px-4 py-2 rounded-xl border text-base transition-colors ${
                 model.active
                   ? "bg-primary-container border-primary text-on-primary-container font-semibold"
                   : "bg-surface border-outline-variant text-on-surface-variant"
               }`}
             >
               <div className="flex flex-col">
-                <span className="font-bold uppercase tracking-wide font-mono text-2xl lg:text-3xl">
+                <span className="font-bold uppercase tracking-wide font-mono text-lg lg:text-xl">
                   {model.model || "—"}
                 </span>
-                <span className={`${inter.className} text-base lg:text-lg opacity-80`}>
+                <span className={`${inter.className} text-sm opacity-80`}>
                   Target: {model.target || "—"}/jam
                 </span>
               </div>
               <div className="text-right pl-2 border-l border-outline-variant/60">
-                <span className="font-extrabold font-mono text-3xl lg:text-4xl block leading-none">
+                <span className="font-extrabold font-mono text-xl lg:text-2xl block leading-none">
                   {model.totalOutput}
                 </span>
-                <span className="text-sm lg:text-base uppercase font-bold tracking-wider">
+                <span className="text-xs uppercase font-bold tracking-wider">
                   {model.active ? "LIVE" : "Selesai"}
                 </span>
               </div>
@@ -504,17 +504,17 @@ export default function DisplayPage() {
       )}
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-4 lg:px-6 pt-3 pb-3 flex-shrink-0">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-4 lg:px-6 pt-2 pb-1 flex-shrink-0">
         {/* Card 1: Target UPH */}
-        <div className="bg-surface border border-outline-variant rounded-xl p-3 lg:p-4 flex items-center gap-3 shadow-xs min-w-0">
-          <div className="hidden 2xl:flex w-12 h-12 rounded-lg bg-primary-container text-primary items-center justify-center flex-shrink-0">
+        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl p-3 flex items-center gap-3 shadow-xs min-w-0">
+          <div className="hidden w-12 h-12 rounded-lg bg-primary-container text-primary items-center justify-center flex-shrink-0">
             <Tv className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-base lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant">
+            <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface-variant">
               Target UPH
             </div>
-            <div className={`${inter.className} text-4xl lg:text-6xl 2xl:text-7xl font-extrabold tracking-tight text-on-surface tabular-nums`}>
+            <div className={`${inter.className} monitor-summary-value font-extrabold tracking-tight text-on-surface tabular-nums`}>
               {state.currentTarget || "—"}
               <span className="text-sm lg:text-base font-normal text-on-surface-variant ml-1 inline-block">unit/jam</span>
             </div>
@@ -522,15 +522,15 @@ export default function DisplayPage() {
         </div>
 
         {/* Card 2: Output Jam Ini */}
-        <div className="bg-surface border border-outline-variant rounded-xl p-3 lg:p-4 flex items-center gap-3 shadow-xs min-w-0">
-          <div className="hidden 2xl:flex w-12 h-12 rounded-lg bg-secondary-container text-on-secondary-container items-center justify-center flex-shrink-0">
+        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl p-3 flex items-center gap-3 shadow-xs min-w-0">
+          <div className="hidden w-12 h-12 rounded-lg bg-secondary-container text-on-secondary-container items-center justify-center flex-shrink-0">
             <Clock className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-base lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant">
+            <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface-variant">
               Output Jam Ini
             </div>
-            <div className={`${inter.className} text-4xl lg:text-6xl 2xl:text-7xl font-extrabold tracking-tight text-primary tabular-nums`}>
+            <div className={`${inter.className} monitor-summary-value font-extrabold tracking-tight text-primary tabular-nums`}>
               {currentHourlyOutput}
               <span className="text-sm lg:text-base font-normal text-on-surface-variant ml-1 inline-block">unit</span>
             </div>
@@ -538,15 +538,15 @@ export default function DisplayPage() {
         </div>
 
         {/* Card 3: Total Shift */}
-        <div className="bg-surface border border-outline-variant rounded-xl p-3 lg:p-4 flex items-center gap-3 shadow-xs min-w-0">
-          <div className="hidden 2xl:flex w-12 h-12 rounded-lg bg-surface-container text-on-surface items-center justify-center flex-shrink-0">
+        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl p-3 flex items-center gap-3 shadow-xs min-w-0">
+          <div className="hidden w-12 h-12 rounded-lg bg-surface-container text-on-surface items-center justify-center flex-shrink-0">
             <Layers className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className={`${inter.className} text-base lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant`}>
+            <div className={`${inter.className} text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface-variant`}>
               Total {state.currentShift}
             </div>
-            <div className={`${inter.className} text-4xl lg:text-6xl 2xl:text-7xl font-extrabold tracking-tight text-on-surface tabular-nums`}>
+            <div className={`${inter.className} monitor-summary-value font-extrabold tracking-tight text-on-surface tabular-nums`}>
               {state.shiftTotalOutput}
               <span className="text-sm lg:text-base font-normal text-on-surface-variant ml-1 inline-block">unit</span>
             </div>
@@ -554,9 +554,9 @@ export default function DisplayPage() {
         </div>
 
         {/* Card 4: Achievement Rate */}
-        <div className="bg-surface border border-outline-variant rounded-xl p-3 lg:p-4 flex items-center gap-3 shadow-xs min-w-0">
+        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl p-3 flex items-center gap-3 shadow-xs min-w-0">
           <div
-            className={`hidden 2xl:flex w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 ${
+            className={`hidden w-12 h-12 rounded-lg items-center justify-center flex-shrink-0 ${
               currentHourlyRate === null
                 ? "bg-surface-container text-on-surface-variant"
                 : currentHourlyRate >= 100
@@ -569,11 +569,11 @@ export default function DisplayPage() {
             <TrendingUp className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-base lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant">
+            <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface-variant">
               Capaian Jam Ini
             </div>
             <div
-              className={`text-4xl lg:text-6xl 2xl:text-7xl font-extrabold font-mono tracking-tight tabular-nums ${
+              className={`monitor-summary-value font-extrabold font-mono tracking-tight tabular-nums ${
                 currentHourlyRate === null
                   ? "text-on-surface-variant"
                   : currentHourlyRate >= 100
@@ -590,13 +590,13 @@ export default function DisplayPage() {
       </div>
 
       {/* Main Hourly Table */}
-      <div className="flex-1 min-h-[28rem] mx-4 lg:mx-6 lg:min-h-0 my-2 bg-surface border border-outline-variant rounded-2xl flex flex-col overflow-hidden shadow-xs">
+      <div className="flex-1 min-h-[28rem] mx-4 lg:mx-6 lg:min-h-0 my-1 bg-surface border border-outline-variant rounded-2xl flex flex-col overflow-hidden shadow-xs">
         {/* Table top bar with Legend */}
-        <div className="px-5 py-3 border-b border-outline-variant flex flex-wrap gap-3 items-center justify-between flex-shrink-0 bg-surface">
-          <div className="text-lg lg:text-xl font-bold uppercase tracking-wider text-on-surface">
+        <div className="px-4 py-2 border-b border-outline-variant flex flex-wrap gap-3 items-center justify-between flex-shrink-0 bg-surface">
+          <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface">
             {tableTitle}
           </div>
-          <div className="flex items-center gap-4 text-sm lg:text-base text-on-surface-variant">
+          <div className="flex items-center gap-3 text-xs lg:text-sm text-on-surface-variant">
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-primary" />
               <span>Jam Berjalan</span>
@@ -618,22 +618,22 @@ export default function DisplayPage() {
 
         {/* Table scroll container */}
         <div className="flex-1 overflow-auto min-h-0">
-          <table className="w-full min-w-[52rem] border-collapse text-left">
+          <table className="w-full min-w-[50rem] border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-surface-container-low border-b border-outline-variant">
               <tr>
-                <th className="py-2.5 px-5 text-lg lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant w-[24%]">
+                <th className="py-2 px-4 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant w-[28%]">
                   Jam
                 </th>
-                <th className="py-2.5 px-4 text-lg lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
+                <th className="py-2 px-3 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
                   Target UPH
                 </th>
-                <th className="py-2.5 px-4 text-lg lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
+                <th className="py-2 px-3 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
                   Result UPH
                 </th>
-                <th className="py-2.5 px-4 text-lg lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
+                <th className="py-2 px-3 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
                   Achieve Rate
                 </th>
-                <th className="py-2.5 px-5 text-lg lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant text-center w-[28%]">
+                <th className="py-2 px-4 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[24%]">
                   Progress
                 </th>
               </tr>
@@ -676,10 +676,10 @@ export default function DisplayPage() {
                     }`}
                   >
                     {/* Time slot */}
-                    <td className="py-4 px-5">
+                    <td className="py-2 px-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`font-mono text-2xl lg:text-3xl 2xl:text-4xl whitespace-nowrap tracking-tight ${
+                          className={`font-mono monitor-time-value whitespace-nowrap tracking-tight ${
                             isCurrent
                               ? "font-extrabold text-primary"
                               : "text-on-surface font-semibold"
@@ -688,7 +688,7 @@ export default function DisplayPage() {
                           {row.start} – {row.end}
                         </span>
                         {isCurrent && (
-                          <span className="px-2 py-0.5 rounded-full text-sm font-bold bg-primary text-on-primary uppercase tracking-wider animate-pulse">
+                          <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-bold bg-primary text-on-primary uppercase tracking-wider animate-pulse">
                             LIVE
                           </span>
                         )}
@@ -696,27 +696,27 @@ export default function DisplayPage() {
                     </td>
 
                     {/* Target UPH */}
-                    <td className={`${inter.className} py-4 px-4 text-center text-3xl lg:text-4xl 2xl:text-5xl font-bold text-on-surface-variant tabular-nums`}>
+                    <td className={`${inter.className} py-2 px-3 text-center monitor-row-value font-bold text-on-surface-variant tabular-nums`}>
                       {row.targetUPH ?? "—"}
                     </td>
 
                     {/* Result UPH */}
                     <td
-                      className={`${inter.className} py-4 px-4 text-center text-3xl lg:text-4xl 2xl:text-5xl font-extrabold tabular-nums ${rateColorClass}`}
+                      className={`${inter.className} py-2 px-3 text-center monitor-row-value font-extrabold tabular-nums ${rateColorClass}`}
                     >
                       {row.resultUPH !== null ? row.resultUPH : "—"}
                     </td>
 
                     {/* Achieve Rate */}
                     <td
-                      className={`py-4 px-4 text-center font-mono text-3xl lg:text-4xl 2xl:text-5xl font-extrabold tabular-nums ${rateColorClass}`}
+                      className={`py-2 px-3 text-center font-mono monitor-row-value font-extrabold tabular-nums ${rateColorClass}`}
                     >
                       {row.achieveRate !== null ? `${row.achieveRate.toFixed(1)}%` : "—"}
                     </td>
 
                     {/* Progress Bar */}
-                    <td className="py-4 px-5">
-                      <div className="w-full bg-surface-container h-6 rounded-full overflow-hidden p-0.5 border border-outline-variant/60">
+                    <td className="py-2 px-4">
+                      <div className="w-full bg-surface-container h-4 rounded-full overflow-hidden p-0.5 border border-outline-variant/60">
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${progressBarColor}`}
                           style={{ width: `${progress}%` }}
@@ -731,7 +731,7 @@ export default function DisplayPage() {
         </div>
 
         {/* Table footer toolbar */}
-        <div className="px-5 py-2.5 border-t border-outline-variant flex flex-wrap items-center justify-between gap-3 bg-surface-container-low text-sm lg:text-base">
+        <div className="px-4 py-2 border-t flex-shrink-0 border-outline-variant flex flex-wrap items-center justify-between gap-3 bg-surface-container-low text-xs">
           <div className="text-on-surface-variant font-medium">
             {footerStatus}
           </div>
@@ -762,8 +762,8 @@ export default function DisplayPage() {
       </div>
 
       {/* Ticker Banner */}
-      <div className="bg-primary text-on-primary py-2 overflow-hidden flex-shrink-0 flex items-center">
-        <div className="whitespace-nowrap animate-ticker font-semibold text-sm lg:text-base tracking-widest uppercase">
+      <div className="bg-primary text-on-primary py-1 overflow-hidden flex-shrink-0 flex items-center">
+        <div className="whitespace-nowrap animate-ticker font-semibold text-xs tracking-widest uppercase">
           {Array(8)
             .fill("PT. GLOBAL ANUGERAH SETIA INDONESIA  ●  GROW ACHIEVE SUCCESS  ●  ")
             .join("")}
@@ -772,6 +772,36 @@ export default function DisplayPage() {
 
       {/* Ticker Keyframe Style */}
       <style jsx>{`
+        .monitor-summary-value {
+          font-size: 2rem;
+          line-height: 1.1;
+        }
+        .monitor-model-value {
+          font-size: 2rem;
+          line-height: 1.1;
+        }
+        .monitor-row-value {
+          font-size: 1.5rem;
+          line-height: 1.2;
+        }
+        .monitor-time-value {
+          font-size: 1.125rem;
+          line-height: 1.2;
+        }
+        @media (min-width: 64rem) {
+          .monitor-summary-value { font-size: clamp(2rem, 5.5vh, 3.5rem); }
+          .monitor-model-value { font-size: clamp(2rem, 5vh, 3.25rem); }
+          .monitor-row-value { font-size: clamp(1.5rem, 3vh, 2rem); }
+          .monitor-time-value { font-size: clamp(1.125rem, 2.75vh, 1.75rem); }
+        }
+        @media (min-width: 64rem) and (max-height: 40rem) {
+          .monitor-header { gap: 0.5rem; padding-block: 0.25rem; }
+          .monitor-model-label { font-size: 0.75rem; line-height: 1rem; }
+          .monitor-model-value { font-size: 1.75rem; }
+          .monitor-history-chip { padding-block: 0.25rem; }
+          .monitor-summary-card { padding-block: 0.5rem; }
+          .monitor-summary-value { font-size: 2rem; }
+        }
         @keyframes ticker {
           0% {
             transform: translateX(0);

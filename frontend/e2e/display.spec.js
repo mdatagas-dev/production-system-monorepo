@@ -115,14 +115,16 @@ test('display retries and isolates failed lines while retaining previous totals'
 });
 
 
-test('detail monitor keeps enlarged production figures readable across screen sizes', async ({ page }) => {
+test('detail monitor balances readable figures with visible hourly rows across screen sizes', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-30T01:35:00+07:00') });
   await page.route('**/line', route => route.fulfill({ json: { data: [
     { id: 'wm-readable', line: 'LINE WM ASSY INPUT', display: true },
   ] } }));
   await page.route('**/rdps/dashboard?*', route => route.fulfill({ json: { data: [{
-    model: 'WF105N1', suph: 400, total: 12220,
-    uph: [{ time: 23, record: '11805' }, { time: 24, record: '400' }, { time: 1, record: '15' }],
+    model: 'PREVIOUS', suph: 400, total: 100, uph: [{ time: 22, record: '100' }],
+  }, {
+    model: 'WF105N1', suph: 400, total: 12120,
+    uph: [{ time: 23, record: '11705' }, { time: 24, record: '400' }, { time: 1, record: '15' }],
   }], subline: [] } }));
   await page.goto('/display/wm-readable');
   const currentRow = page.getByRole('row').filter({ hasText: '01:00 – 02:00' });
@@ -131,20 +133,39 @@ test('detail monitor keeps enlarged production figures readable across screen si
   for (const viewport of [
     { width: 1920, height: 1080 },
     { width: 1366, height: 768 },
+    { width: 1280, height: 720 },
+    { width: 1024, height: 576 },
     { width: 768, height: 1024 },
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
     await expect(output).toContainText('15');
     await expect(shiftTotal).toContainText('12220');
-    expect(await output.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(viewport.width >= 1536 ? 72 : viewport.width >= 1024 ? 60 : 36);
-    expect(await currentRow.getByRole('cell').nth(2).evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(viewport.width >= 1536 ? 48 : viewport.width >= 1024 ? 36 : 30);
+    const summaryFont = await output.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(summaryFont).toBeGreaterThanOrEqual(32);
+    expect(summaryFont).toBeLessThanOrEqual(60);
+    expect(await currentRow.getByRole('cell').nth(2).evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(24);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const table = page.getByRole('table');
     await expect(table).toBeVisible();
     expect(await table.locator('..').evaluate(el => el.clientHeight)).toBeGreaterThan(120);
     if (viewport.width >= 1024) {
       await expect(page.getByRole('button', { name: 'Ekspor CSV' })).toBeInViewport();
+      const geometry = await table.evaluate(el => ({
+        viewport: el.parentElement.clientHeight,
+        header: el.tHead.getBoundingClientRect().height,
+        row: el.tBodies[0].rows[0].getBoundingClientRect().height,
+      }));
+      expect(geometry.viewport - geometry.header).toBeGreaterThanOrEqual(geometry.row * 3);
+      await currentRow.scrollIntoViewIfNeeded();
+      await page.clock.runFor(1000);
+      const visible = await currentRow.evaluate(el => {
+        const row = el.getBoundingClientRect();
+        const table = el.closest('table');
+        const container = table.parentElement.getBoundingClientRect();
+        return row.top >= table.tHead.getBoundingClientRect().bottom - 1 && row.bottom <= container.bottom + 1;
+      });
+      expect(visible).toBe(true);
     } else {
       expect(await table.locator('..').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
     }
