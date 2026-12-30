@@ -324,8 +324,40 @@ export default function DisplayPage() {
   );
 
   useEffect(() => {
-    currentRowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [lastUpdated]);
+    const row = currentRowRef.current;
+    const table = row?.closest("table");
+    const viewport = table?.parentElement;
+    const monitor = table?.closest(".display-monitor");
+    if (!row || !viewport || !monitor) return;
+
+    const toolbar = monitor.querySelector(".monitor-table-toolbar");
+    const ticker = monitor.querySelector(".monitor-ticker");
+    const visibleRows = 3;
+    const fitRows = () => {
+      const headerHeight = table.tHead.getBoundingClientRect().height;
+      const top = viewport.getBoundingClientRect().top + window.scrollY;
+      const remaining = window.innerHeight - top - toolbar.offsetHeight - ticker.offsetHeight - 12;
+      const minimum = parseFloat(getComputedStyle(document.documentElement).fontSize) * 4.5;
+      const rowHeight = Math.max(minimum, (remaining - headerHeight) / visibleRows);
+      viewport.style.setProperty("--monitor-row-height", `${rowHeight}px`);
+      viewport.style.setProperty("--monitor-table-header-height", `${headerHeight}px`);
+      const firstRow = Math.min(
+        Math.max(row.sectionRowIndex - 1, 0),
+        Math.max(table.tBodies[0].rows.length - visibleRows, 0),
+      );
+      viewport.scrollTo({ top: firstRow * rowHeight, behavior: "instant" });
+    };
+
+    fitRows();
+    const observer = new ResizeObserver(fitRows);
+    monitor.querySelectorAll(".monitor-header, .monitor-history, .monitor-summaries, .monitor-table-heading, .monitor-table-toolbar, .monitor-ticker, thead")
+      .forEach((element) => observer.observe(element));
+    window.addEventListener("resize", fitRows);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fitRows);
+    };
+  }, [lastUpdated, line]);
 
   const downloadCsv = () => {
     if (dateFilter) {
@@ -403,22 +435,22 @@ export default function DisplayPage() {
   }
 
   return (
-    <div className="display-monitor min-h-screen w-full flex flex-col lg:h-screen lg:overflow-hidden bg-app text-on-surface">
+    <div className="display-monitor min-h-screen w-full flex flex-col bg-app text-on-surface">
       {/* Top Header */}
-      <header className="monitor-header bg-surface border-b border-outline-variant px-4 py-2 flex flex-wrap items-center justify-between gap-4 flex-shrink-0 lg:px-6">
+      <header className="monitor-header bg-surface border-b border-outline-variant px-4 py-1 flex flex-wrap items-center justify-between gap-4 flex-shrink-0 lg:px-6">
         {/* Brand & Line Selector */}
         <div className="flex items-center gap-3">
           <BrandLogo className="w-8 h-8 flex-shrink-0" />
           <div className="flex flex-col leading-none">
             <div className="flex items-center gap-1.5">
-              <span className="text-lg font-bold text-on-surface tracking-tight">GAS</span>
-              <span className="text-[10px] font-semibold text-primary tracking-wider uppercase px-1.5 py-0.5 rounded bg-primary-container">
+              <span className="text-2xl font-bold text-on-surface tracking-tight">GAS</span>
+              <span className="text-sm font-semibold text-primary tracking-wider uppercase px-1.5 py-0.5 rounded bg-primary-container">
                 Production
               </span>
             </div>
             <a
               href="/display"
-              className="text-base lg:text-lg text-primary font-semibold hover:underline mt-1 flex items-center gap-1"
+              className="text-lg lg:text-xl text-primary font-semibold hover:underline mt-1 flex items-center gap-1"
               title="Ganti Line"
             >
               <span>{state.currentLine ? `LINE: ${state.currentLine}` : "Pilih Line"}</span>
@@ -429,7 +461,7 @@ export default function DisplayPage() {
 
         {/* Center: Running Model Display */}
         <div className="order-last w-full text-center px-4 lg:order-none lg:w-auto">
-          <div className="monitor-model-label text-sm lg:text-base font-bold uppercase tracking-widest text-on-surface-variant">
+          <div className="monitor-model-label text-base lg:text-lg font-bold uppercase tracking-widest text-on-surface-variant">
             Model Berjalan
           </div>
           <div className="monitor-model-value font-extrabold text-primary tracking-wide uppercase font-mono">
@@ -441,7 +473,7 @@ export default function DisplayPage() {
         <div className="flex items-center gap-3">
           {/* Live indicator */}
           <div
-            className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-base font-semibold border ${
+            className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-lg font-semibold border ${
               error
                 ? "bg-error-container/30 border-error text-error"
                 : "bg-success/10 border-success/30 text-success"
@@ -457,10 +489,10 @@ export default function DisplayPage() {
 
           {/* Clock */}
           <div className="text-right">
-            <div className="text-xl lg:text-2xl font-bold font-mono tracking-tight text-on-surface tabular-nums leading-none">
+            <div className="text-2xl lg:text-3xl font-bold font-mono tracking-tight text-on-surface tabular-nums leading-none">
               {jakartaTime(now, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </div>
-            <div className="text-sm lg:text-base text-on-surface-variant capitalize mt-0.5">
+            <div className="text-base lg:text-lg text-on-surface-variant capitalize mt-0.5">
               {jakartaDate(now, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
             </div>
           </div>
@@ -472,29 +504,29 @@ export default function DisplayPage() {
 
       {/* Model History Chips */}
       {state.models.length > 0 && (
-        <div className="flex items-center gap-2.5 px-4 lg:px-6 pt-2 pb-0 overflow-x-auto flex-shrink-0">
+        <div className="monitor-history flex items-center gap-3 px-4 lg:px-6 pt-1 pb-0 overflow-x-auto flex-shrink-0">
           {state.models.map((model) => (
             <div
               key={model.model}
-              className={`monitor-history-chip flex-shrink-0 flex items-center gap-3 px-4 py-2 rounded-xl border text-base transition-colors ${
+              className={`monitor-history-chip flex-shrink-0 flex items-center gap-4 px-4 py-1 rounded-xl border text-base transition-colors ${
                 model.active
                   ? "bg-primary-container border-primary text-on-primary-container font-semibold"
                   : "bg-surface border-outline-variant text-on-surface-variant"
               }`}
             >
-              <div className="flex flex-col">
-                <span className="font-bold uppercase tracking-wide font-mono text-lg lg:text-xl">
+              <div className="flex items-baseline gap-3">
+                <span className="font-bold uppercase tracking-wide font-mono text-xl lg:text-2xl">
                   {model.model || "—"}
                 </span>
-                <span className={`${inter.className} text-sm opacity-80`}>
+                <span className={`${inter.className} text-base lg:text-lg opacity-80`}>
                   Target: {model.target || "—"}/jam
                 </span>
               </div>
-              <div className="text-right pl-2 border-l border-outline-variant/60">
-                <span className="font-extrabold font-mono text-xl lg:text-2xl block leading-none">
+              <div className="flex items-baseline gap-2 text-right pl-2 border-l border-outline-variant/60">
+                <span className="font-extrabold font-mono text-2xl lg:text-3xl block leading-none">
                   {model.totalOutput}
                 </span>
-                <span className="text-xs uppercase font-bold tracking-wider">
+                <span className="text-sm lg:text-base uppercase font-bold tracking-wider">
                   {model.active ? "LIVE" : "Selesai"}
                 </span>
               </div>
@@ -504,57 +536,57 @@ export default function DisplayPage() {
       )}
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-4 lg:px-6 pt-2 pb-1 flex-shrink-0">
+      <div className="monitor-summaries grid grid-cols-2 lg:grid-cols-4 gap-3 px-4 lg:px-6 pt-2 pb-1 flex-shrink-0">
         {/* Card 1: Target UPH */}
-        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl p-3 flex items-center gap-3 shadow-xs min-w-0">
+        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl px-3 py-2 flex items-center gap-3 shadow-xs min-w-0">
           <div className="hidden w-12 h-12 rounded-lg bg-primary-container text-primary items-center justify-center flex-shrink-0">
             <Tv className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface-variant">
+            <div className="monitor-label text-base lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant">
               Target UPH
             </div>
             <div className={`${inter.className} monitor-summary-value font-extrabold tracking-tight text-on-surface tabular-nums`}>
               {state.currentTarget || "—"}
-              <span className="text-sm lg:text-base font-normal text-on-surface-variant ml-1 inline-block">unit/jam</span>
+              <span className="text-base lg:text-lg font-normal text-on-surface-variant ml-1 inline-block">unit/jam</span>
             </div>
           </div>
         </div>
 
         {/* Card 2: Output Jam Ini */}
-        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl p-3 flex items-center gap-3 shadow-xs min-w-0">
+        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl px-3 py-2 flex items-center gap-3 shadow-xs min-w-0">
           <div className="hidden w-12 h-12 rounded-lg bg-secondary-container text-on-secondary-container items-center justify-center flex-shrink-0">
             <Clock className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface-variant">
+            <div className="monitor-label text-base lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant">
               Output Jam Ini
             </div>
             <div className={`${inter.className} monitor-summary-value font-extrabold tracking-tight text-primary tabular-nums`}>
               {currentHourlyOutput}
-              <span className="text-sm lg:text-base font-normal text-on-surface-variant ml-1 inline-block">unit</span>
+              <span className="text-base lg:text-lg font-normal text-on-surface-variant ml-1 inline-block">unit</span>
             </div>
           </div>
         </div>
 
         {/* Card 3: Total Shift */}
-        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl p-3 flex items-center gap-3 shadow-xs min-w-0">
+        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl px-3 py-2 flex items-center gap-3 shadow-xs min-w-0">
           <div className="hidden w-12 h-12 rounded-lg bg-surface-container text-on-surface items-center justify-center flex-shrink-0">
             <Layers className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className={`${inter.className} text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface-variant`}>
+            <div className={`${inter.className} monitor-label text-base lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant`}>
               Total {state.currentShift}
             </div>
             <div className={`${inter.className} monitor-summary-value font-extrabold tracking-tight text-on-surface tabular-nums`}>
               {state.shiftTotalOutput}
-              <span className="text-sm lg:text-base font-normal text-on-surface-variant ml-1 inline-block">unit</span>
+              <span className="text-base lg:text-lg font-normal text-on-surface-variant ml-1 inline-block">unit</span>
             </div>
           </div>
         </div>
 
         {/* Card 4: Achievement Rate */}
-        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl p-3 flex items-center gap-3 shadow-xs min-w-0">
+        <div className="monitor-summary-card bg-surface border border-outline-variant rounded-xl px-3 py-2 flex items-center gap-3 shadow-xs min-w-0">
           <div
             className={`hidden w-12 h-12 rounded-lg items-center justify-center flex-shrink-0 ${
               currentHourlyRate === null
@@ -569,7 +601,7 @@ export default function DisplayPage() {
             <TrendingUp className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface-variant">
+            <div className="monitor-label text-base lg:text-xl font-bold uppercase tracking-wider text-on-surface-variant">
               Capaian Jam Ini
             </div>
             <div
@@ -590,13 +622,13 @@ export default function DisplayPage() {
       </div>
 
       {/* Main Hourly Table */}
-      <div className="flex-1 min-h-[28rem] mx-4 lg:mx-6 lg:min-h-0 my-1 bg-surface border border-outline-variant rounded-2xl flex flex-col overflow-hidden shadow-xs">
+      <div className="monitor-table-panel mx-4 lg:mx-6 my-1 bg-surface border border-outline-variant rounded-2xl flex flex-col overflow-hidden shadow-xs">
         {/* Table top bar with Legend */}
-        <div className="px-4 py-2 border-b border-outline-variant flex flex-wrap gap-3 items-center justify-between flex-shrink-0 bg-surface">
-          <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-on-surface">
+        <div className="monitor-table-heading px-4 py-1 border-b border-outline-variant flex flex-wrap gap-3 items-center justify-between flex-shrink-0 bg-surface">
+          <div className="text-lg lg:text-xl font-bold uppercase tracking-wider text-on-surface">
             {tableTitle}
           </div>
-          <div className="flex items-center gap-3 text-xs lg:text-sm text-on-surface-variant">
+          <div className="flex items-center gap-3 text-sm lg:text-base text-on-surface-variant">
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-primary" />
               <span>Jam Berjalan</span>
@@ -617,23 +649,23 @@ export default function DisplayPage() {
         </div>
 
         {/* Table scroll container */}
-        <div className="flex-1 overflow-auto min-h-0">
-          <table className="w-full min-w-[50rem] border-collapse text-left">
+        <div className="monitor-table-scroll overflow-auto" tabIndex={0} role="region" aria-label="Data produksi per jam, gulir untuk melihat jam lainnya">
+          <table className="w-full min-w-[58rem] border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-surface-container-low border-b border-outline-variant">
               <tr>
-                <th className="py-2 px-4 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant w-[28%]">
+                <th className="py-1 px-2 text-base lg:text-lg whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant w-[34%]">
                   Jam
                 </th>
-                <th className="py-2 px-3 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
+                <th className="py-1 px-2 text-base lg:text-lg whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[12%]">
                   Target UPH
                 </th>
-                <th className="py-2 px-3 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
+                <th className="py-1 px-2 text-base lg:text-lg whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
                   Result UPH
                 </th>
-                <th className="py-2 px-3 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
+                <th className="py-1 px-2 text-base lg:text-lg whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[22%]">
                   Achieve Rate
                 </th>
-                <th className="py-2 px-4 text-sm lg:text-base whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[24%]">
+                <th className="py-1 px-2 text-base lg:text-lg whitespace-nowrap font-bold uppercase tracking-wider text-on-surface-variant text-center w-[16%]">
                   Progress
                 </th>
               </tr>
@@ -667,7 +699,7 @@ export default function DisplayPage() {
                   <tr
                     key={row.start}
                     ref={isCurrent ? currentRowRef : undefined}
-                    className={`transition-colors ${
+                    className={`monitor-hour-row transition-colors ${
                       isCurrent
                         ? "bg-primary-container/40 font-semibold"
                         : isFuture
@@ -676,8 +708,8 @@ export default function DisplayPage() {
                     }`}
                   >
                     {/* Time slot */}
-                    <td className="py-2 px-4">
-                      <div className="flex flex-wrap items-center gap-2">
+                    <td className="relative pt-4 pb-1 px-1.5">
+                      <div className="flex items-center">
                         <span
                           className={`font-mono monitor-time-value whitespace-nowrap tracking-tight ${
                             isCurrent
@@ -688,7 +720,7 @@ export default function DisplayPage() {
                           {row.start} – {row.end}
                         </span>
                         {isCurrent && (
-                          <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-bold bg-primary text-on-primary uppercase tracking-wider animate-pulse">
+                          <span className="absolute top-1 right-2 px-2 py-0.5 rounded-full text-sm leading-none font-bold bg-primary text-on-primary uppercase tracking-wider animate-pulse">
                             LIVE
                           </span>
                         )}
@@ -696,26 +728,26 @@ export default function DisplayPage() {
                     </td>
 
                     {/* Target UPH */}
-                    <td className={`${inter.className} py-2 px-3 text-center monitor-row-value font-bold text-on-surface-variant tabular-nums`}>
+                    <td className={`${inter.className} py-1 px-1.5 text-center monitor-row-value font-bold text-on-surface-variant tabular-nums`}>
                       {row.targetUPH ?? "—"}
                     </td>
 
                     {/* Result UPH */}
                     <td
-                      className={`${inter.className} py-2 px-3 text-center monitor-row-value font-extrabold tabular-nums ${rateColorClass}`}
+                      className={`${inter.className} py-1 px-1.5 text-center monitor-row-value font-extrabold tabular-nums ${rateColorClass}`}
                     >
                       {row.resultUPH !== null ? row.resultUPH : "—"}
                     </td>
 
                     {/* Achieve Rate */}
                     <td
-                      className={`py-2 px-3 text-center font-mono monitor-row-value font-extrabold tabular-nums ${rateColorClass}`}
+                      className={`py-1 px-1.5 text-center font-mono monitor-row-value font-extrabold tabular-nums ${rateColorClass}`}
                     >
                       {row.achieveRate !== null ? `${row.achieveRate.toFixed(1)}%` : "—"}
                     </td>
 
                     {/* Progress Bar */}
-                    <td className="py-2 px-4">
+                    <td className="py-1 px-1.5">
                       <div className="w-full bg-surface-container h-4 rounded-full overflow-hidden p-0.5 border border-outline-variant/60">
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${progressBarColor}`}
@@ -731,7 +763,7 @@ export default function DisplayPage() {
         </div>
 
         {/* Table footer toolbar */}
-        <div className="px-4 py-2 border-t flex-shrink-0 border-outline-variant flex flex-wrap items-center justify-between gap-3 bg-surface-container-low text-xs">
+        <div className="monitor-table-toolbar px-4 py-1 border-t flex-shrink-0 border-outline-variant flex flex-wrap items-center justify-between gap-3 bg-surface-container-low text-sm">
           <div className="text-on-surface-variant font-medium">
             {footerStatus}
           </div>
@@ -762,8 +794,8 @@ export default function DisplayPage() {
       </div>
 
       {/* Ticker Banner */}
-      <div className="bg-primary text-on-primary py-1 overflow-hidden flex-shrink-0 flex items-center">
-        <div className="whitespace-nowrap animate-ticker font-semibold text-xs tracking-widest uppercase">
+      <div className="monitor-ticker mt-auto bg-primary text-on-primary py-1 overflow-hidden flex-shrink-0 flex items-center">
+        <div className="whitespace-nowrap animate-ticker font-semibold text-base tracking-widest uppercase">
           {Array(8)
             .fill("PT. GLOBAL ANUGERAH SETIA INDONESIA  ●  GROW ACHIEVE SUCCESS  ●  ")
             .join("")}
@@ -772,35 +804,30 @@ export default function DisplayPage() {
 
       {/* Ticker Keyframe Style */}
       <style jsx>{`
-        .monitor-summary-value {
-          font-size: 2rem;
-          line-height: 1.1;
+        .display-monitor {
+          --monitor-row-height: 5rem;
+          --monitor-table-header-height: 2.5rem;
         }
-        .monitor-model-value {
-          font-size: 2rem;
-          line-height: 1.1;
+        .monitor-summary-value { font-size: 2.75rem; line-height: 1.05; }
+        .monitor-model-value { font-size: 2.5rem; line-height: 1.05; }
+        .monitor-label { line-height: 1.1; }
+        .monitor-row-value { font-size: 2.5rem; line-height: 1.05; }
+        .monitor-time-value { font-size: 1.75rem; line-height: 1.1; }
+        .monitor-table-scroll {
+          height: calc(var(--monitor-table-header-height) + 3 * var(--monitor-row-height));
+          scroll-padding-top: var(--monitor-table-header-height);
+          scroll-snap-type: y mandatory;
         }
-        .monitor-row-value {
-          font-size: 1.5rem;
-          line-height: 1.2;
-        }
-        .monitor-time-value {
-          font-size: 1.125rem;
-          line-height: 1.2;
+        thead tr { height: 2.5rem; }
+        .monitor-hour-row {
+          height: var(--monitor-row-height);
+          scroll-snap-align: start;
         }
         @media (min-width: 64rem) {
-          .monitor-summary-value { font-size: clamp(2rem, 5.5vh, 3.5rem); }
-          .monitor-model-value { font-size: clamp(2rem, 5vh, 3.25rem); }
-          .monitor-row-value { font-size: clamp(1.5rem, 3vh, 2rem); }
-          .monitor-time-value { font-size: clamp(1.125rem, 2.75vh, 1.75rem); }
-        }
-        @media (min-width: 64rem) and (max-height: 40rem) {
-          .monitor-header { gap: 0.5rem; padding-block: 0.25rem; }
-          .monitor-model-label { font-size: 0.75rem; line-height: 1rem; }
-          .monitor-model-value { font-size: 1.75rem; }
-          .monitor-history-chip { padding-block: 0.25rem; }
-          .monitor-summary-card { padding-block: 0.5rem; }
-          .monitor-summary-value { font-size: 2rem; }
+          .monitor-summary-value { font-size: clamp(2.75rem, 7vh, 4.5rem); }
+          .monitor-model-value { font-size: clamp(2.5rem, 6vh, 4rem); }
+          .monitor-row-value { font-size: clamp(3.25rem, 8vh, 5.5rem); }
+          .monitor-time-value { font-size: clamp(2.25rem, 5.75vh, 4rem); }
         }
         @keyframes ticker {
           0% {

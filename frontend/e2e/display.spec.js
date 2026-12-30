@@ -115,7 +115,7 @@ test('display retries and isolates failed lines while retaining previous totals'
 });
 
 
-test('detail monitor balances readable figures with visible hourly rows across screen sizes', async ({ page }) => {
+test('large monitor shows exactly three hourly rows with scroll access to the rest', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-30T01:35:00+07:00') });
   await page.route('**/line', route => route.fulfill({ json: { data: [
     { id: 'wm-readable', line: 'LINE WM ASSY INPUT', display: true },
@@ -142,21 +142,28 @@ test('detail monitor balances readable figures with visible hourly rows across s
     await expect(output).toContainText('15');
     await expect(shiftTotal).toContainText('12220');
     const summaryFont = await output.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
-    expect(summaryFont).toBeGreaterThanOrEqual(32);
-    expect(summaryFont).toBeLessThanOrEqual(60);
-    expect(await currentRow.getByRole('cell').nth(2).evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(24);
+    expect(summaryFont).toBeGreaterThanOrEqual(44);
+    expect(summaryFont).toBeLessThanOrEqual(80);
+    expect(await currentRow.getByRole('cell').nth(2).evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(viewport.width >= 1024 ? 55 : 42);
+    expect(await currentRow.getByRole('cell').first().locator('span').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(viewport.width >= 1024 ? 38 : 29);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const table = page.getByRole('table');
     await expect(table).toBeVisible();
     expect(await table.locator('..').evaluate(el => el.clientHeight)).toBeGreaterThan(120);
+    await expect(table.locator('tbody tr')).toHaveCount(24);
+    const geometry = await table.evaluate(el => ({
+      viewport: el.parentElement.clientHeight,
+      header: el.tHead.getBoundingClientRect().height,
+      row: el.tBodies[0].rows[0].getBoundingClientRect().height,
+      scrollable: el.parentElement.scrollHeight > el.parentElement.clientHeight,
+    }));
+    expect((geometry.viewport - geometry.header) / geometry.row).toBeGreaterThan(2.97);
+    expect((geometry.viewport - geometry.header) / geometry.row).toBeLessThan(3.03);
+    expect(geometry.scrollable).toBe(true);
     if (viewport.width >= 1024) {
-      await expect(page.getByRole('button', { name: 'Ekspor CSV' })).toBeInViewport();
-      const geometry = await table.evaluate(el => ({
-        viewport: el.parentElement.clientHeight,
-        header: el.tHead.getBoundingClientRect().height,
-        row: el.tBodies[0].rows[0].getBoundingClientRect().height,
-      }));
-      expect(geometry.viewport - geometry.header).toBeGreaterThanOrEqual(geometry.row * 3);
+      if (viewport.height >= 720) {
+        await expect(page.getByRole('button', { name: 'Ekspor CSV' })).toBeInViewport();
+      }
       await currentRow.scrollIntoViewIfNeeded();
       await page.clock.runFor(1000);
       const visible = await currentRow.evaluate(el => {
@@ -170,8 +177,18 @@ test('detail monitor balances readable figures with visible hourly rows across s
       expect(await table.locator('..').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
     }
   }
-  await page.getByRole('row').filter({ hasText: '06:00 – 07:00' }).scrollIntoViewIfNeeded();
+  const scrollRegion = page.getByRole('region', { name: 'Data produksi per jam, gulir untuk melihat jam lainnya' });
+  await scrollRegion.focus();
+  await scrollRegion.press('Home');
+  await page.clock.runFor(1000);
+  await expect(page.getByRole('row').filter({ hasText: '07:00 – 08:00' })).toBeInViewport();
+  await scrollRegion.press('End');
+  await page.clock.runFor(1000);
   await expect(page.getByRole('row').filter({ hasText: '06:00 – 07:00' })).toBeInViewport();
+  await expect(page.getByRole('row').filter({ hasText: '07:00 – 08:00' })).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Toggle theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('tbody tr')).toHaveCount(24);
   await page.getByRole('button', { name: 'Ekspor CSV' }).focus();
   await expect(page.getByRole('button', { name: 'Ekspor CSV' })).toBeFocused();
 });
