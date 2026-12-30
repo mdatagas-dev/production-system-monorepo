@@ -284,7 +284,7 @@ router.get("/dashboard", async (req, res) => {
         WHERE
             ${whereClause1}
         GROUP BY rgs.model, rgs.unit_type, jam, rgs.subline, suph.uph
-        ORDER BY jam, rgs.model, rgs.subline;
+        ORDER BY MIN(rcs.timestamps), rgs.model, rgs.subline;
   `;
     } else if (hour >= 16 && hour <= 24) {
       subline = await prisma.$queryRaw`
@@ -328,7 +328,7 @@ router.get("/dashboard", async (req, res) => {
         WHERE
             ${whereClause2}
         GROUP BY rgs.model, rgs.unit_type, jam, rgs.subline, suph.uph
-        ORDER BY jam, rgs.model, rgs.subline;
+        ORDER BY MIN(rcs.timestamps), rgs.model, rgs.subline;
         `;
     } else {
       subline = await prisma.$queryRaw`
@@ -371,7 +371,7 @@ router.get("/dashboard", async (req, res) => {
         WHERE
             ${whereClause3}
         GROUP BY rgs.model, rgs.unit_type, jam, rgs.subline, suph.uph
-        ORDER BY jam, rgs.model, rgs.subline;
+        ORDER BY MIN(rcs.timestamps), rgs.model, rgs.subline;
   `;
     }
 
@@ -441,10 +441,8 @@ router.get("/dashboard", async (req, res) => {
       };
     });
 
-    const reverseOutputs = outputs.reverse();
-
     const finishResult = {
-      data: reverseOutputs,
+      data: outputs,
       subline,
     };
 

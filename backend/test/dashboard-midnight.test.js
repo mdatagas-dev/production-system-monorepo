@@ -21,6 +21,7 @@ for (const time of ["00:00:00", "01:35:00", "06:59:00"]) {
       queries.push(sql);
       return [
         { model: "WF105N1", unit_type: null, jam: 23, total: 180, suph: 40 },
+        { model: "WF105M3", unit_type: null, jam: 0, total: 10, suph: 40 },
         { model: "WF105N1", unit_type: null, jam: 0, total: 25, suph: 40 },
         { model: "WF105N1", unit_type: null, jam: 1, total: 15, suph: 40 },
       ];
@@ -36,6 +37,8 @@ for (const time of ["00:00:00", "01:35:00", "06:59:00"]) {
         assert.match(sql, /rcs\.timestamps\s*<\s*(?:TIMESTAMP\s*)?'?2026-12-30 07:00:00'?/);
         assert.match(sql, /rgs\.shift = '2'/);
       }
+      assert.match(queries.at(-1), /ORDER BY MIN\(rcs\.timestamps\)/);
+      assert.deepEqual(body.data.map(row => row.model), ["WF105N1", "WF105M3"]);
       assert.equal(body.data[0].total, 220);
       assert.equal(body.data[0].uph.find(row => row.time === 24).record, "25");
       assert.equal(body.data[0].uph.find(row => row.time === 1).record, "15");
